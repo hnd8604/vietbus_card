@@ -186,6 +186,7 @@ public class BusCardApplet extends Applet implements AppletConstants {
             case INS_VERIFY_PIN: PinCommands.verifyPin(this, apdu); break;
             case INS_CHANGE_PIN: PinCommands.changePin(this, apdu); break;
             case INS_UNBLOCK_PIN: PinCommands.unblockPin(this, apdu); break;
+            case INS_RESET_PIN_TRIES: PinCommands.resetPinTries(this, apdu); break;
             case INS_READ_PROFILE: ProfileCommands.readProfile(this, apdu); break;
             case INS_UPDATE_PROFILE: ProfileCommands.updateProfile(this, apdu); break;
             case INS_READ_PHOTO: ProfileCommands.readPhoto(this, apdu); break;

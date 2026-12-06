@@ -75,7 +75,8 @@ public class CardSlotManager {
 
     /** Các lệnh mà sau đó ảnh EEPROM mô phỏng trên đĩa phải được làm mới. */
     private static final Set<Integer> CHANGES_EEPROM = Set.of(CardConstants.INS_VERIFY_PIN,
-            CardConstants.INS_CHANGE_PIN, CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_UPDATE_PROFILE,
+            CardConstants.INS_CHANGE_PIN, CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_RESET_PIN_TRIES,
+            CardConstants.INS_UPDATE_PROFILE,
             CardConstants.INS_WRITE_PHOTO, CardConstants.INS_TOP_UP, CardConstants.INS_TAP_IN,
             CardConstants.INS_TAP_OUT, CardConstants.INS_BUY_PASS, CardConstants.INS_SET_STATUS,
             CardConstants.INS_UPDATE_PARAMS, CardConstants.INS_PERSONALIZE, CardConstants.INS_ACTIVATE);

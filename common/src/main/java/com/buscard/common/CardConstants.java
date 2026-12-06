@@ -18,6 +18,7 @@ public final class CardConstants {
     public static final int INS_VERIFY_PIN = 0x20;
     public static final int INS_CHANGE_PIN = 0x21;
     public static final int INS_UNBLOCK_PIN = 0x22;
+    public static final int INS_RESET_PIN_TRIES = 0x23;
     public static final int INS_READ_PROFILE = 0x30;
     public static final int INS_UPDATE_PROFILE = 0x31;
     public static final int INS_READ_PHOTO = 0x32;

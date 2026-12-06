@@ -333,8 +333,8 @@ class InputValidationSpecTest extends SpecSupport {
 
         asHolderOf(c); // Q2: máy bán vé đọc hành khách trong phiên chủ thẻ của họ
         JsonNode passenger = get(KIOSK, "/api/passengers/" + c.passengerId).expect(200).body();
-        assertEquals(sorted("id, fullName, dateOfBirth, phone, category, hasPhoto, createdAt, updatedAt"),
-                fields(passenger));
+        assertEquals(sorted("id, fullName, dateOfBirth, phone, category, hasPhoto, cardIssued, cardId, cardStatus, "
+                + "createdAt, updatedAt"), fields(passenger));
         assertTrue(passenger.path("dateOfBirth").asText().matches(DATE));
 
         JsonNode trip = get(ADMIN, "/api/trips?cardId=" + c.id).expect(200).body();

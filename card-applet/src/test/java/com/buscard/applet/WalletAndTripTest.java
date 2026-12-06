@@ -144,7 +144,7 @@ class WalletAndTripTest {
     @Test
     void aSignatureForOneInsIsUselessForEveryOther() {
         int[] issuerIns = {CardConstants.INS_TOP_UP, CardConstants.INS_SET_STATUS, CardConstants.INS_UPDATE_PARAMS,
-            CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_ACTIVATE};
+            CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_RESET_PIN_TRIES, CardConstants.INS_ACTIVATE};
         for (int sent : issuerIns) {
             CardFixture f = sent == CardConstants.INS_ACTIVATE ? CardFixture.personalized() : CardFixture.active();
             byte[] payload = switch (sent) {

@@ -9,7 +9,7 @@ Mã nguồn: thư mục [card-applet/src/main/java/com/buscard/applet/](../card-
 | [IdentityCommands.java](../card-applet/src/main/java/com/buscard/applet/IdentityCommands.java) | `GET_INFO`, `GET_PUBLIC_KEY`, `INTERNAL_AUTH` |
 | [IssuerAuth.java](../card-applet/src/main/java/com/buscard/applet/IssuerAuth.java) | `GET_CHALLENGE` và kiểm tra chữ ký Backend cho lệnh cần ủy quyền |
 | [LifecycleCommands.java](../card-applet/src/main/java/com/buscard/applet/LifecycleCommands.java) | `PERSONALIZE`, `ACTIVATE`, `SET_STATUS`, `UPDATE_PARAMS` |
-| [PinCommands.java](../card-applet/src/main/java/com/buscard/applet/PinCommands.java) | `VERIFY_PIN`, `CHANGE_PIN`, `UNBLOCK_PIN`, bọc/mở khóa dữ liệu (DEK) bằng khóa từ PIN |
+| [PinCommands.java](../card-applet/src/main/java/com/buscard/applet/PinCommands.java) | `VERIFY_PIN`, `CHANGE_PIN`, `UNBLOCK_PIN`, `RESET_PIN_TRIES`, bọc/mở khóa dữ liệu (DEK) bằng khóa từ PIN |
 | [ProfileCommands.java](../card-applet/src/main/java/com/buscard/applet/ProfileCommands.java) | `READ/UPDATE_PROFILE`, `READ/WRITE_PHOTO` (mã hóa AES) |
 | [WalletCommands.java](../card-applet/src/main/java/com/buscard/applet/WalletCommands.java) | `TOP_UP`, `BUY_PASS`, `GET_LAST_TX`, ghi và ký bản ghi giao dịch |
 | [TripCommands.java](../card-applet/src/main/java/com/buscard/applet/TripCommands.java) | `TAP_IN`, `TAP_OUT`, kiểm tra vé tháng |
@@ -63,8 +63,8 @@ stateDiagram-v2
     PERSONALIZED --> ACTIVE: ACTIVATE (issuer ký)
     ACTIVE --> LOCKED: SET_STATUS LOCKED (issuer)<br/>hoặc sai PIN 5 lần
     PERSONALIZED --> LOCKED: sai PIN 5 lần
-    LOCKED --> ACTIVE: SET_STATUS ACTIVE (khóa Admin)<br/>UNBLOCK_PIN (khóa PIN)
-    LOCKED --> PERSONALIZED: UNBLOCK_PIN<br/>(nếu bị khóa khi chưa kích hoạt)
+    LOCKED --> ACTIVE: SET_STATUS ACTIVE (khóa Admin)<br/>UNBLOCK_PIN / RESET_PIN_TRIES (khóa PIN)
+    LOCKED --> PERSONALIZED: UNBLOCK_PIN / RESET_PIN_TRIES<br/>(nếu bị khóa khi chưa kích hoạt)
     ACTIVE --> REVOKED: SET_STATUS REVOKED
     LOCKED --> REVOKED: SET_STATUS REVOKED
     REVOKED --> [*]
@@ -73,15 +73,15 @@ stateDiagram-v2
 | Mã | Trạng thái | Cho phép |
 |---|---|---|
 | 1 | INSTALLED (thẻ trắng) | GET_INFO, PERSONALIZE, GET_CHALLENGE |
-| 2 | PERSONALIZED | + PIN, hồ sơ, INTERNAL_AUTH, ACTIVATE, UNBLOCK_PIN, UPDATE_PARAMS |
+| 2 | PERSONALIZED | + PIN, hồ sơ, INTERNAL_AUTH, ACTIVATE, UNBLOCK_PIN, RESET_PIN_TRIES, UPDATE_PARAMS |
 | 3 | ACTIVE | + nạp tiền, quẹt, mua vé, SET_STATUS |
-| 4 | LOCKED | Chỉ đọc công khai, INTERNAL_AUTH, GET_LAST_TX, lệnh issuer (SET_STATUS, UNBLOCK_PIN, UPDATE_PARAMS) |
+| 4 | LOCKED | Chỉ đọc công khai, INTERNAL_AUTH, GET_LAST_TX, lệnh issuer (SET_STATUS, UNBLOCK_PIN, RESET_PIN_TRIES, UPDATE_PARAMS) |
 | 5 | REVOKED | Chỉ GET_INFO, GET_CHALLENGE; lệnh khác bị từ chối (`6A92`, hoặc `6985` với lệnh vòng đời) |
 
 Quy tắc khóa:
 - `lockReason`: `0` không khóa, `1` khóa do PIN, `2` khóa do Admin.
 - `stateBeforeLock` ghi trạng thái trước khi khóa; mở khóa trả về đúng trạng thái đó, nên thẻ **không bao giờ** thành ACTIVE nếu chưa ACTIVATE.
-- Khóa PIN chỉ gỡ bằng UNBLOCK_PIN. SET_STATUS ACTIVE bị từ chối (`6985`) khi PIN đang bị khóa, kể cả khi Admin đã khóa đè lên; UNBLOCK_PIN giữ nguyên khóa Admin.
+- Khóa PIN chỉ gỡ bằng UNBLOCK_PIN hoặc RESET_PIN_TRIES. SET_STATUS ACTIVE bị từ chối (`6985`) khi PIN đang bị khóa, kể cả khi Admin đã khóa đè lên; cả hai lệnh gỡ khóa PIN giữ nguyên khóa Admin.
 
 ## 3. Bảng lệnh APDU
 
@@ -94,6 +94,7 @@ Quy tắc khóa:
 | 20 | VERIFY_PIN | PERSONALIZED/ACTIVE | PIN | — |
 | 21 | CHANGE_PIN | PIN | PIN mới | — |
 | 22 | UNBLOCK_PIN | issuer | `pinLen(1) pin` + chữ ký | — |
+| 23 | RESET_PIN_TRIES | issuer | chữ ký (payload rỗng) | — |
 | 30 / 31 | READ_PROFILE / UPDATE_PROFILE | PIN | hồ sơ 1..192 byte | hồ sơ đã giải mã |
 | 32 / 33 | READ_PHOTO / WRITE_PHOTO | PIN; P1P2 = số khối | khối ≤ 224 byte, bội 16 | khối đã giải mã |
 | 40 | TOP_UP | ACTIVE + PIN + issuer | `amount(4) dateTime(6)` + chữ ký | bản ghi + chữ ký |
@@ -149,7 +150,7 @@ Nếu rút thẻ giữa chừng, Desktop lưu "phiếu phát hành dở" và l�
 
 ## 5. Lệnh do nhà phát hành ký (issuer)
 
-Áp dụng cho ACTIVATE, SET_STATUS, UPDATE_PARAMS, UNBLOCK_PIN, TOP_UP, BUY_PASS.
+Áp dụng cho ACTIVATE, SET_STATUS, UPDATE_PARAMS, UNBLOCK_PIN, RESET_PIN_TRIES, TOP_UP, BUY_PASS.
 
 ```mermaid
 sequenceDiagram
@@ -196,6 +197,7 @@ flowchart TD
 | VERIFY_PIN đúng | Mở DEK vào RAM cho phiên hiện tại |
 | CHANGE_PIN | Cần PIN; đặt PIN mới, salt mới, **bọc lại cùng DEK** ⇒ hồ sơ vẫn đọc được |
 | UNBLOCK_PIN (issuer) | PIN mới, salt mới, **DEK mới**; hồ sơ và ảnh cũ bị xóa (`profileLen = photoLen = 0`), host ghi lại từ Backend; gỡ khóa PIN |
+| RESET_PIN_TRIES (issuer) | Chỉ đặt lại bộ đếm số lần sai về 5; PIN, salt, DEK, hồ sơ, ảnh giữ nguyên; gỡ khóa PIN |
 | PERSONALIZE | Như UNBLOCK_PIN, lần đầu |
 
 Các bước đổi PIN/DEK nằm trong một giao dịch nguyên tử của Java Card.

@@ -10,11 +10,13 @@ import com.buscard.backend.repo.BlacklistRepository;
 import com.buscard.backend.repo.PassengerRepository;
 import com.buscard.backend.security.CurrentUser;
 import com.buscard.backend.service.CardAuthService;
+import com.buscard.backend.service.CardIdService;
 import com.buscard.backend.service.CardService;
 import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
+import com.buscard.common.CardIds;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -44,10 +46,12 @@ public class CardController {
     private final PassengerRepository passengers;
     private final BlacklistRepository blacklist;
     private final CardAuthService cardAuth;
+    private final CardIdService cardIds;
 
     public CardController(CardService cardService, PassengerRepository passengers, BlacklistRepository blacklist,
-                          CardAuthService cardAuth) {
+                          CardAuthService cardAuth, CardIdService cardIds) {
         this.cardService = cardService;
+        this.cardIds = cardIds;
         this.cardAuth = cardAuth;
         this.passengers = passengers;
         this.blacklist = blacklist;
@@ -69,6 +73,13 @@ public class CardController {
     }
 
     public record LinkPassengerRequest(@NotNull Long passengerId) {
+    }
+
+    public record NextCardIdRequest(@NotNull Long passengerId) {
+    }
+
+    /** {@code description}: ý nghĩa của mã, ví dụ "Phát hành 2026 · Học sinh - Sinh viên · thẻ thứ 42 của năm". */
+    public record NextCardIdDto(String cardId, String description) {
     }
 
     public record SyncCardRequest(
@@ -108,6 +119,13 @@ public class CardController {
     public CardDto register(@Validated @RequestBody RegisterCardRequest req) {
         return toDto(cardService.registerCard(req.cardId(), req.publicKeyBase64(), req.category(), req.cardExpiry(),
                 req.passengerId()));
+    }
+
+    /** Giữ chỗ mã thẻ tự sinh kế tiếp cho lần phát hành hoặc cấp lại sắp làm. */
+    @PostMapping("/next-id")
+    public NextCardIdDto nextId(@Validated @RequestBody NextCardIdRequest req) {
+        String id = cardIds.allocate(req.passengerId());
+        return new NextCardIdDto(id, CardIds.describe(id).orElse(""));
     }
 
     @GetMapping

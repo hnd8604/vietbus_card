@@ -86,6 +86,8 @@ public final class FakeBackend implements AutoCloseable {
     public final ObjectMapper json = BackendClient.newMapper();
     public final KeyPair issuerKeys = RsaKeys.generate1024();
     public final Map<Long, Map<String, Object>> passengers = new TreeMap<>();
+    /** Số thứ tự mã thẻ tự sinh đã cấp cuối cùng ({@code POST /api/cards/next-id}). */
+    public int lastCardSequence;
     public final Map<Long, byte[]> photos = new HashMap<>();
     public final Map<String, CardRow> cards = new TreeMap<>();
     public final Map<String, Map<String, Object>> blacklist = new TreeMap<>();
@@ -716,8 +718,11 @@ public final class FakeBackend implements AutoCloseable {
                 return passenger(id);
             }
             String text = q.getOrDefault("q", "");
+            String issued = q.get("issued");
             List<Object> items = passengers.keySet().stream().map(this::passenger)
-                    .filter(x -> x.toString().contains(text)).map(Object.class::cast).toList();
+                    .filter(x -> x.toString().contains(text))
+                    .filter(x -> issued == null || issued.equals(String.valueOf(x.get("cardIssued"))))
+                    .map(Object.class::cast).toList();
             return Map.of("items", items, "total", items.size());
         }
         long id = Long.parseLong(p[1]);
@@ -767,6 +772,14 @@ public final class FakeBackend implements AutoCloseable {
     private Map<String, Object> passenger(long id) {
         Map<String, Object> m = new LinkedHashMap<>(passengers.get(id));
         m.put("hasPhoto", photos.containsKey(id));
+        // docs/API.md: thẻ đang cấp là thẻ chưa thu hồi, chưa bị thay thế (nhiều thẻ thì lấy mã lớn nhất).
+        CardRow current = cards.values().stream()
+                .filter(c -> c.passengerId != null && c.passengerId == id)
+                .filter(c -> !List.of("REVOKED", "REPLACED").contains(status(c)))
+                .reduce((a, b) -> b).orElse(null);
+        m.put("cardIssued", current != null);
+        m.put("cardId", current == null ? null : current.cardId);
+        m.put("cardStatus", current == null ? null : status(current));
         return m;
     }
 
@@ -827,6 +840,19 @@ public final class FakeBackend implements AutoCloseable {
     }
 
     private Object cards(String role, String method, String[] p, Map<String, String> q, JsonNode in) {
+        if (p.length == 2 && p[1].equals("next-id") && method.equals("POST")) {
+            require(role, "ADMIN");
+            long pid = in.path("passengerId").asLong();
+            if (!passengers.containsKey(pid)) {
+                throw new HttpError(404, "Không có hành khách");
+            }
+            Category category = Category.valueOf((String) passengers.get(pid).get("category"));
+            String id;
+            do {
+                id = CardIds.format(LocalDate.now().getYear(), category, ++lastCardSequence);
+            } while (cards.containsKey(id));
+            return Map.of("cardId", id, "description", CardIds.describe(id).orElse(""));
+        }
         if (p.length == 1) {
             if (method.equals("POST")) {
                 require(role, "ADMIN");

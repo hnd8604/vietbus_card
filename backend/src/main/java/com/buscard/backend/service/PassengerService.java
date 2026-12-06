@@ -78,9 +78,12 @@ public class PassengerService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PassengerEntity> search(String q, int page, int size) {
+    public Page<PassengerEntity> search(String q, Boolean issued, int page, int size) {
         Specification<PassengerEntity> spec = q == null || q.isBlank()
                 ? Specification.where(null) : Specs.contains(q, "fullName", "phone");
+        if (issued != null) {
+            spec = spec.and(CardService.hasCurrentCard(issued));
+        }
         return passengers.findAll(spec, Specs.page(page, size, Sort.by(Sort.Direction.DESC, "id")));
     }
 

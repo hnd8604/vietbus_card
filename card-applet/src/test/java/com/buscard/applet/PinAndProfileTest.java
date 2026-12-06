@@ -307,6 +307,71 @@ class PinAndProfileTest {
         assertArrayEquals(before, f.snapshot());
     }
 
+    // ------------------------------------------------------------------ đặt lại số lần sai (giữ PIN)
+
+    @Test
+    void resetTriesUnlocksAPinLockAndKeepsPinProfileAndPhoto() {
+        f.topUp(30_000);
+        f.client.verifyPin(PIN);
+        f.client.updateProfile(CardFixture.profile());
+        byte[] image = randomBytes(500);
+        f.client.writePhoto(image);
+        f.client.select();
+        f.blockPin();
+
+        f.client.resetPinTries(ISSUER);
+        assertEquals(5, tries());
+        assertEquals(CardState.ACTIVE, f.client.getInfo().state());
+        assertEquals(LockReason.NONE, f.client.getInfo().lockReason());
+        assertEquals(30_000, f.client.getInfo().balance());
+        assertEquals(1, f.client.getInfo().txCounter());
+        f.client.verifyPin(PIN);
+        assertEquals(CardFixture.profile(), f.client.readProfile(), "hồ sơ vẫn giải mã được bằng PIN cũ");
+        assertArrayEquals(image, f.client.readPhoto(f.client.getInfo().photoLength()));
+    }
+
+    @Test
+    void resetTriesAfterSomeWrongPinsRestoresAllFive() {
+        wrongPin(4);
+        wrongPin(3);
+        f.client.resetPinTries(ISSUER);
+        assertEquals(5, tries());
+        assertEquals(CardState.ACTIVE, f.client.getInfo().state());
+    }
+
+    @Test
+    void resetTriesKeepsAnAdminLockedCardLocked() {
+        f.blockPin();
+        f.client.setStatus(ISSUER, CardState.LOCKED);
+        f.client.resetPinTries(ISSUER);
+        assertEquals(5, tries());
+        assertEquals(CardState.LOCKED, f.client.getInfo().state());
+        assertEquals(LockReason.ADMIN, f.client.getInfo().lockReason());
+        f.client.setStatus(ISSUER, CardState.ACTIVE);
+        f.client.verifyPin(PIN);
+    }
+
+    @Test
+    void resetTriesOfACardLockedBeforeActivationDoesNotActivateIt() {
+        f = CardFixture.personalized();
+        f.blockPin();
+        f.client.resetPinTries(ISSUER);
+        assertEquals(CardState.PERSONALIZED, f.client.getInfo().state());
+        assertEquals(5, tries());
+    }
+
+    @Test
+    void resetTriesNeedsAValidIssuerSignature() {
+        f.blockPin();
+        f.challenge();
+        byte[] before = f.snapshot();
+        assertEquals(hex(CardConstants.SW_ISSUER_AUTH_FAILED),
+                hex(f.sw(CardConstants.INS_RESET_PIN_TRIES, new byte[128])));
+        assertArrayEquals(before, f.snapshot());
+        assertEquals(CardState.LOCKED, f.client.getInfo().state());
+        assertEquals(0, tries());
+    }
+
     // ------------------------------------------------------------------ hồ sơ
 
     @ParameterizedTest

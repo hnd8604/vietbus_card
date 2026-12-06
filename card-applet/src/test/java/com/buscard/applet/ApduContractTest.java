@@ -62,6 +62,7 @@ class ApduContractTest {
         m.put(CardConstants.INS_VERIFY_PIN, "VERIFY_PIN");
         m.put(CardConstants.INS_CHANGE_PIN, "CHANGE_PIN");
         m.put(CardConstants.INS_UNBLOCK_PIN, "UNBLOCK_PIN");
+        m.put(CardConstants.INS_RESET_PIN_TRIES, "RESET_PIN_TRIES");
         m.put(CardConstants.INS_READ_PROFILE, "READ_PROFILE");
         m.put(CardConstants.INS_UPDATE_PROFILE, "UPDATE_PROFILE");
         m.put(CardConstants.INS_READ_PHOTO, "READ_PHOTO");
@@ -95,7 +96,8 @@ class ApduContractTest {
     }
 
     private static boolean isIssuerCommand(int ins) {
-        return ins == CardConstants.INS_UNBLOCK_PIN || ins == CardConstants.INS_TOP_UP
+        return ins == CardConstants.INS_UNBLOCK_PIN || ins == CardConstants.INS_RESET_PIN_TRIES
+                || ins == CardConstants.INS_TOP_UP
                 || ins == CardConstants.INS_BUY_PASS
                 || ins == CardConstants.INS_SET_STATUS || ins == CardConstants.INS_UPDATE_PARAMS
                 || ins == CardConstants.INS_ACTIVATE;
@@ -185,7 +187,7 @@ class ApduContractTest {
     Stream<DynamicTest> lockedByPin() {
         Map<Integer, Integer> sw = locked();
         put(sw, PIN_BLOCKED, CardConstants.INS_VERIFY_PIN);
-        put(sw, COND, CardConstants.INS_SET_STATUS); // chỉ UNBLOCK_PIN gỡ được khóa PIN
+        put(sw, COND, CardConstants.INS_SET_STATUS); // chỉ UNBLOCK_PIN / RESET_PIN_TRIES gỡ được khóa PIN
         return matrix("LOCKED(PIN)", ApduContractTest::pinLockedCard, sw);
     }
 
@@ -207,7 +209,7 @@ class ApduContractTest {
         Map<Integer, Integer> sw = all(BLOCKED);
         put(sw, OK, CardConstants.INS_GET_INFO, CardConstants.INS_GET_PUBLIC_KEY, CardConstants.INS_INTERNAL_AUTH,
                 CardConstants.INS_GET_CHALLENGE, CardConstants.INS_GET_LAST_TX, CardConstants.INS_UNBLOCK_PIN,
-                CardConstants.INS_SET_STATUS, CardConstants.INS_UPDATE_PARAMS);
+                CardConstants.INS_RESET_PIN_TRIES, CardConstants.INS_SET_STATUS, CardConstants.INS_UPDATE_PARAMS);
         put(sw, COND, CardConstants.INS_PERSONALIZE, CardConstants.INS_ACTIVATE);
         return sw;
     }
@@ -242,7 +244,7 @@ class ApduContractTest {
 
     @Test
     void everyDocumentedInsIsInTheMatrix() {
-        assertEquals(20, NAMES.size());
+        assertEquals(21, NAMES.size());
     }
 
     // ------------------------------------------------------------------ chuyển trạng thái vòng đời
@@ -375,7 +377,8 @@ class ApduContractTest {
     @TestFactory
     Stream<DynamicTest> signedCommandsRefuseAWrongPayloadLengthEvenWhenTheIssuerSignedIt() {
         return Stream.of(CardConstants.INS_TOP_UP, CardConstants.INS_BUY_PASS, CardConstants.INS_SET_STATUS,
-                        CardConstants.INS_UPDATE_PARAMS, CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_ACTIVATE)
+                        CardConstants.INS_UPDATE_PARAMS, CardConstants.INS_UNBLOCK_PIN, CardConstants.INS_RESET_PIN_TRIES,
+                        CardConstants.INS_ACTIVATE)
                 .map(ins -> DynamicTest.dynamicTest(NAMES.get(ins), () -> {
                     CardFixture f = ins == CardConstants.INS_ACTIVATE ? CardFixture.personalized() : usedActiveCard();
                     byte[] good = issuerPayload(ins);

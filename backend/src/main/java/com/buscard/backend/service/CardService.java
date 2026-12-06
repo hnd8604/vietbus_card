@@ -24,6 +24,9 @@ import java.security.PublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
@@ -150,6 +153,42 @@ public class CardService {
             Specification<PassengerEntity> match = Specs.contains(q, "fullName", "phone");
             ids.select(p.get("id")).where(match.toPredicate(p, null, cb));
             return root.get("passengerId").in(ids);
+        };
+    }
+
+    /**
+     * Thẻ đang cấp cho từng hành khách: thẻ mới nhất chưa bị thu hồi và chưa bị thay thế (thẻ báo mất, bị khóa,
+     * hết hạn hay đang phát hành dở vẫn tính là đã cấp). Hành khách không có trong kết quả là chưa được cấp thẻ.
+     * Giữ đồng bộ với {@link #hasCurrentCard}.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, CardEntity> currentCards(Collection<Long> passengerIds) {
+        Map<Long, CardEntity> result = new HashMap<>();
+        if (passengerIds.isEmpty()) {
+            return result;
+        }
+        for (CardEntity c : cards.findByPassengerIdIn(passengerIds)) {
+            CardStatus status = statusOf(c);
+            if (status == CardStatus.REVOKED || status == CardStatus.REPLACED) {
+                continue;
+            }
+            result.merge(c.getPassengerId(), c, (a, b) -> a.getIssuedAt().isAfter(b.getIssuedAt()) ? a : b);
+        }
+        return result;
+    }
+
+    /** Điều kiện cho hành khách (gốc {@code PassengerEntity}): có hoặc không có thẻ đang cấp. */
+    public static Specification<PassengerEntity> hasCurrentCard(boolean issued) {
+        return (root, cq, cb) -> {
+            Subquery<Long> owners = cq.subquery(Long.class);
+            Root<CardEntity> c = owners.from(CardEntity.class);
+            var admin = c.<AdminStatus>get("adminStatus");
+            Predicate revokedOnChip = cb.and(cb.equal(admin, AdminStatus.NORMAL),
+                    cb.equal(c.<CardState>get("state"), CardState.REVOKED));
+            owners.select(c.get("passengerId")).where(cb.isNotNull(c.get("passengerId")),
+                    admin.in(AdminStatus.REVOKED, AdminStatus.REPLACED).not(), cb.not(revokedOnChip));
+            Predicate in = root.get("id").in(owners);
+            return issued ? in : cb.not(in);
         };
     }
 

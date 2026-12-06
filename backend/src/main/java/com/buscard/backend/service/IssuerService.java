@@ -47,6 +47,7 @@ public class IssuerService {
     private static final String DEFAULT_KEY_ID = "DEFAULT";
     private static final Map<Integer, String> ISSUER_COMMANDS = Map.of(
             CardConstants.INS_UNBLOCK_PIN, "UNBLOCK_PIN",
+            CardConstants.INS_RESET_PIN_TRIES, "RESET_PIN_TRIES",
             CardConstants.INS_TOP_UP, "TOP_UP",
             CardConstants.INS_SET_STATUS, "SET_STATUS",
             CardConstants.INS_UPDATE_PARAMS, "UPDATE_PARAMS",
@@ -263,7 +264,7 @@ public class IssuerService {
                     || p[0] == CardState.LOCKED.code || p[0] == CardState.REVOKED.code);
             case CardConstants.INS_UPDATE_PARAMS -> p.length == 5;
             case CardConstants.INS_UNBLOCK_PIN -> p.length > 1 && p.length == (p[0] & 0xFF) + 1;
-            case CardConstants.INS_ACTIVATE -> p.length == 0;
+            case CardConstants.INS_ACTIVATE, CardConstants.INS_RESET_PIN_TRIES -> p.length == 0;
             case CardConstants.INS_BUY_PASS -> p.length == 17
                     && (p[0] == PassType.SINGLE_ROUTE.code || p[0] == PassType.INTERLINE.code)
                     && validDate(p, 3) && dateTime(p, 11) != null;

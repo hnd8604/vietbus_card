@@ -86,8 +86,8 @@ final class LifecycleCommands implements AppletConstants {
         }
         if (target == ST_ACTIVE && a.state == ST_LOCKED
                 && (a.lockReason == LOCK_PIN || a.pin.getTriesRemaining() == 0)) {
-            // PIN bị khóa chỉ được gỡ bằng UNBLOCK_PIN (PIN mới), không bao giờ bằng mở khóa thường, kể cả khi admin
-            // đã khóa chồng lên.
+            // PIN bị khóa chỉ được gỡ bằng UNBLOCK_PIN (PIN mới) hoặc RESET_PIN_TRIES (giữ PIN cũ), không bao giờ
+            // bằng mở khóa thường, kể cả khi admin đã khóa chồng lên.
             ISOException.throwIt(ISO7816.SW_CONDITIONS_NOT_SATISFIED);
         }
         JCSystem.beginTransaction();

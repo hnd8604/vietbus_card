@@ -1,6 +1,7 @@
 package com.buscard.desktop.service;
 
 import com.buscard.common.BusCardClient;
+import com.buscard.common.CardConstants;
 import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.LockReason;
@@ -10,6 +11,7 @@ import com.buscard.common.PassengerProfile;
 import com.buscard.common.RsaKeys;
 import com.buscard.common.TxRecord;
 import com.buscard.desktop.net.Api.Card;
+import com.buscard.desktop.net.Api.NextCardId;
 import com.buscard.desktop.net.Api.Passenger;
 import com.buscard.desktop.net.Api.TransferPass;
 import com.buscard.desktop.net.BackendClient;
@@ -86,7 +88,8 @@ public class AdminService {
 
     /**
      * Phát hành thẻ đang cắm cho hành khách, hoặc tiếp tục việc đó. {@code cardId} và {@code expiry} chỉ dùng
-     * khi chip còn trắng; {@code pin} thành PIN của thẻ trắng và phải khớp khi tiếp tục.
+     * khi chip còn trắng; {@code cardId} null hoặc rỗng thì Backend tự cấp mã theo thứ tự (xem {@code CardIds}).
+     * {@code pin} thành PIN của thẻ trắng và phải khớp khi tiếp tục.
      */
     public IssueResult issue(BusCardClient client, String cardId, LocalDate expiry, long passengerId, String pin) {
         Inputs.pin(pin);
@@ -94,7 +97,11 @@ public class AdminService {
         Passenger passenger = backend.passenger(passengerId);
         CardInfo info = client.getInfo();
         if (info.state() == CardState.INSTALLED) {
-            info = personalize(client, new IssueDraft(Inputs.cardId(cardId), passengerId, null, null), expiry,
+            if (expiry == null) {
+                throw new ServiceException("Chưa có thời hạn thẻ");
+            }
+            String id = cardIdOrNext(cardId, passengerId, steps);
+            info = personalize(client, new IssueDraft(id, passengerId, null, null), expiry,
                     passenger.category(), pin, steps);
         }
         requireUnfinished(info);
@@ -148,7 +155,11 @@ public class AdminService {
             if (!transactions.queue().pendingFor(oldCardId).isEmpty()) {
                 throw new ServiceException("Thẻ cũ còn giao dịch chưa đồng bộ trên máy này, hãy đồng bộ trước");
             }
-            info = personalize(client, new IssueDraft(Inputs.cardId(newCardId), passenger.id(), oldCardId, why),
+            if (expiry == null) {
+                throw new ServiceException("Chưa có thời hạn thẻ");
+            }
+            String id = cardIdOrNext(newCardId, passenger.id(), steps);
+            info = personalize(client, new IssueDraft(id, passenger.id(), oldCardId, why),
                     expiry, passenger.category(), pin, steps);
         }
         requireUnfinished(info);
@@ -185,6 +196,17 @@ public class AdminService {
             throw new ServiceException("Không có phiên phát hành dở dang cho thẻ này; hãy chọn hành khách rồi phát hành");
         }
         return issue(client, null, null, passengerId, pin);
+    }
+
+    /** Mã người vận hành nhập, hoặc mã tự sinh kế tiếp Backend giữ chỗ cho hành khách khi không nhập. */
+    private String cardIdOrNext(String typed, long passengerId, List<String> steps) {
+        if (typed != null && !typed.isBlank()) {
+            return Inputs.cardId(typed);
+        }
+        NextCardId next = backend.nextCardId(passengerId);
+        steps.add("Cấp mã thẻ " + next.cardId() + (next.description() == null || next.description().isBlank()
+                ? "" : " (" + next.description() + ")"));
+        return Inputs.cardId(next.cardId());
     }
 
     private CardInfo personalize(BusCardClient client, IssueDraft draft, LocalDate expiry, Category category,
@@ -383,6 +405,7 @@ public class AdminService {
         ProfileService.Snapshot snapshot = profiles.snapshot(card.passengerId());
         client.unblockPin(backend.issuer(), newPin);
         profiles.workspace().clear();
+        applyStatusToChip(client); // như resetPinTries: giữ khóa của Backend sau khi gỡ khóa PIN
         CardInfo after = client.getInfo();
         if (after.state() == CardState.LOCKED) {
             backend.syncCard(after);
@@ -397,6 +420,27 @@ public class AdminService {
                     + ". Dùng chức năng ghi lại hồ sơ.", e);
         }
         backend.syncCard(after);
+    }
+
+    /**
+     * Hành khách nhập sai PIN quá số lần cho phép (hoặc vài lần): admin đặt lại số lần thử về tối đa. PIN cũ, hồ sơ
+     * và ảnh trên thẻ giữ nguyên; thẻ bị khóa vì sai PIN được mở lại. Trả về thông báo cho người vận hành.
+     */
+    public String resetPinTries(BusCardClient client) {
+        CardInfo info = client.getInfo();
+        requireGenuine(client, info);
+        if (info.pinTriesRemaining() >= CardConstants.PIN_TRY_LIMIT && info.lockReason() != LockReason.PIN) {
+            return "Thẻ chưa nhập sai PIN lần nào, không cần đặt lại";
+        }
+        client.resetPinTries(backend.issuer());
+        // Chip đang khóa vì sai PIN thì không nhận thêm khóa admin; gỡ khóa PIN xong phải áp lại trạng thái Backend
+        // (khóa, báo mất, danh sách đen), nếu không thẻ đang bị khóa ở Backend sẽ dùng được trên xe offline.
+        applyStatusToChip(client);
+        CardInfo after = client.getInfo();
+        String done = "Đã đặt lại số lần nhập sai PIN (còn " + after.pinTriesRemaining() + "/"
+                + CardConstants.PIN_TRY_LIMIT + " lần). PIN và hồ sơ giữ nguyên.";
+        return after.state() == CardState.LOCKED
+                ? done + " Thẻ vẫn đang bị quản trị khóa; mở khóa ở danh sách thẻ nếu cần." : done;
     }
 
     /** Ghi lại hồ sơ và ảnh trên thẻ từ bản ghi hành khách. */

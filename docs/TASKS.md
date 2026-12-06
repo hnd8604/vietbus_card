@@ -57,7 +57,13 @@
 - [x] A1. Backend: Admin quản lý tài khoản nhân viên (`/api/users`), bắt đổi mật khẩu lần đầu, mọi tài khoản tự đổi mật khẩu, thu hồi phiên khi khóa/đổi vai trò/đổi tuyến, luôn còn một Admin, máy quẹt gắn tuyến (`UserManagementApiTest`)
 - [x] A2. Backend: tài khoản hành khách mở/đặt lại mật khẩu tại quầy bằng phiên chủ thẻ; cổng hành khách chỉ đọc thẻ của mình và tự báo mất; vai trò PASSENGER không vào được API nhân viên (`PortalApiTest`)
 - [x] A3. Desktop: tab Tài khoản (Admin), đổi mật khẩu và bắt buộc đổi sau đăng nhập, máy quẹt khóa tuyến được gán, tab Tài khoản hành khách ở máy bán vé, màn hình Thẻ của tôi (`AccountAndPortalServiceTest`, `SpecPanelsTest#accountScreensFollowTheRole`)
-- [x] A4. E2E `f11StaffAndPassengerAccounts` chạy với Backend thật (2026-12-05: E2E 23/23 PASS)
+- [x] A4. E2E `f11StaffAndPassengerAccounts` chạy với Backend thật (2026-12-05: E2E 23/23 PASS; 2026-12-06: 25/25)
+
+## Phát hành và PIN (yêu cầu thêm 2026-12-06)
+- [x] P1. Hành khách có trường đã cấp thẻ hay chưa (`cardIssued`, `cardId`, `cardStatus`), lọc `issued=`; Desktop có cột "Thẻ" và bộ lọc, hỏi lại khi phát hành thêm cho người đã có thẻ (`CardIssuanceApiTest`, `AdminServiceTest#passengersShowWhetherTheyHaveACard`, E2E `f1IssuedCards...`)
+- [x] P2. Mã thẻ tự sinh theo thứ tự, đọc được như mã sinh viên: `VB` + năm + chữ cái đối tượng + số thứ tự trong năm (`POST /api/cards/next-id`, `CardIdsTest`, `CardIssuanceApiTest`, `AdminServiceTest#issueWithoutAnIdGetsTheNextSequentialMeaningfulId`, E2E trên PostgreSQL `f1IssuedCards...`)
+- [x] P3. Admin đặt lại số lần nhập sai PIN, giữ PIN cũ và hồ sơ (APDU `RESET_PIN_TRIES` 0x23); gỡ khóa PIN xong áp lại khóa của Backend lên chip (`PinAndProfileTest`, `ApduContractTest`, `AdminServiceTest#resetPinTries*`, `SpecPanelsTest#adminResetsWrongPinTriesOnlyWhenThereAreSome`, E2E `f2AdminResetsTheWrongPinCount...`)
+- [x] P4. Máy bán vé: xem và sửa hồ sơ tách biệt; nhập PIN chỉ để xem, bấm "Thay đổi thông tin" mới sửa được, "Lưu thay đổi"/"Hủy" quay về chế độ xem (`SpecPanelsTest#kioskProfileIsReadOnlyUntilChangeIsPressed`)
 
 ## Kiểm thử (agent test-writer, viết theo đặc tả)
 - [x] T1. Applet + common: biên, đường từ chối, tính nguyên tử, an toàn giao thức

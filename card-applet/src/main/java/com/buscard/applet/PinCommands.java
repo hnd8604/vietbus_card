@@ -8,7 +8,7 @@ import javacard.framework.Util;
 import javacardx.crypto.Cipher;
 
 /**
- * PIN và khóa dữ liệu: VERIFY_PIN, CHANGE_PIN, UNBLOCK_PIN. Khóa dữ liệu hồ sơ/ảnh (DEK) là ngẫu nhiên và được lưu
+ * PIN và khóa dữ liệu: VERIFY_PIN, CHANGE_PIN, UNBLOCK_PIN, RESET_PIN_TRIES. Khóa dữ liệu hồ sơ/ảnh (DEK) là ngẫu nhiên và được lưu
  * ở dạng bọc bởi KEK = SHA-256(PIN || salt)[0..16]; PIN đúng sẽ mở bọc nó cho phiên.
  */
 final class PinCommands implements AppletConstants {
@@ -86,6 +86,26 @@ final class PinCommands implements AppletConstants {
         resetPinAndDataKey(a, buf, (short) (ISO7816.OFFSET_CDATA + 1), pinLen);
         if (a.state == ST_LOCKED && a.lockReason == LOCK_PIN) {
             // Quay về trạng thái của thẻ trước khi khóa PIN: thẻ không bao giờ đến ACTIVE mà không qua ACTIVATE.
+            a.state = a.restoredState();
+            a.lockReason = LOCK_NONE;
+        }
+        JCSystem.commitTransaction();
+    }
+
+    /**
+     * Có chữ ký bên phát hành, payload rỗng. Admin đặt lại số lần nhập sai về {@code PIN_TRY_LIMIT} mà giữ nguyên
+     * PIN cũ, nên DEK vẫn mở được bằng PIN đó và hồ sơ/ảnh trên thẻ không bị xóa. Nếu thẻ đang khóa vì nhập sai
+     * PIN thì quay về trạng thái trước khi khóa; nếu admin đã khóa chồng lên thì thẻ vẫn khóa (chỉ gỡ được bằng
+     * SET_STATUS ACTIVE sau lệnh này).
+     */
+    static void resetPinTries(BusCardApplet a, APDU apdu) {
+        a.requireState(ST_PERSONALIZED, true);
+        if (IssuerAuth.receiveIssuerCommand(a, apdu, INS_RESET_PIN_TRIES) != 0) {
+            ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
+        }
+        JCSystem.beginTransaction();
+        a.pin.resetAndUnblock();
+        if (a.state == ST_LOCKED && a.lockReason == LOCK_PIN) {
             a.state = a.restoredState();
             a.lockReason = LOCK_NONE;
         }

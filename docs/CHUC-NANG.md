@@ -34,7 +34,7 @@ Tài liệu mô tả 10 chức năng theo đặc tả trong `CLAUDE.md`: mỗi c
 ## 2. Xác thực thẻ bằng PIN
 
 - PIN 4–8 chữ số, đặt khi phát hành. Đổi PIN ở *Máy bán vé → Đổi mã PIN* (cần PIN cũ).
-- Sai **5 lần** ⇒ chip tự khóa (`LOCKED`, lý do PIN), Backend được báo ngay. Chỉ Admin mở được bằng *Đặt lại PIN, ghi lại hồ sơ* (lệnh UNBLOCK_PIN do issuer ký).
+- Sai **5 lần** ⇒ chip tự khóa (`LOCKED`, lý do PIN), Backend được báo ngay. Chỉ Admin mở được: *Mở khóa PIN (đặt lại số lần nhập sai)* (lệnh RESET_PIN_TRIES do issuer ký, hành khách dùng tiếp PIN cũ, hồ sơ giữ nguyên) hoặc, khi hành khách quên PIN, *Đặt lại PIN, ghi lại hồ sơ* (lệnh UNBLOCK_PIN). Sau khi gỡ khóa PIN, trạng thái Backend (khóa, báo mất, danh sách đen) được áp lại lên chip.
 - PIN **chỉ** hỏi ở thao tác nhạy cảm: xem/sửa hồ sơ, nạp tiền, mua vé tháng, xem lịch sử. **Quẹt thẻ lên/xuống xe không hỏi PIN.**
 - PIN được kiểm tra trên chip (`OwnerPIN`); phiên PIN kết thúc khi chọn lại applet, rút thẻ hoặc nhập sai.
 - Phía Backend: máy bán vé chỉ đọc được dữ liệu cá nhân khi có **phiên chủ thẻ**, mở bằng chữ ký `INTERNAL_AUTH P1=01` của thẻ (chỉ ký được khi PIN đã nhập đúng).

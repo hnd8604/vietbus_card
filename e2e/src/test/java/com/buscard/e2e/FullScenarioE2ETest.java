@@ -17,6 +17,7 @@ import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
+import com.buscard.common.CardIds;
 import com.buscard.common.CardInfo;
 import com.buscard.common.CardStatusException;
 import com.buscard.common.IssuerAuthority;
@@ -114,6 +115,7 @@ class FullScenarioE2ETest {
     private static final String PIN_E = "444444";
     private static final String PIN_X = "555555";
     private static final String PIN_S2 = "666666";
+    private static final String PIN_AUTO = "777777";
 
     @TempDir
     static Path dir;
@@ -131,6 +133,7 @@ class FullScenarioE2ETest {
     private final String idX = "E2E" + run + "-X";     // người khuyết tật, hết hạn hôm nay (vẫn còn hiệu lực)
 
     private SimCard cardS;
+    private SimCard cardAuto;           // mã tự sinh VB + năm + đối tượng + số thứ tự
     private SimCard cardS2;
     private SimCard cardN;
     private SimCard cardNCopy;
@@ -167,6 +170,7 @@ class FullScenarioE2ETest {
 
         Path cards = dir.resolve("cards");
         cardS = new SimCard(cards, "card-s");
+        cardAuto = new SimCard(cards, "card-auto");
         cardS2 = new SimCard(cards, "card-s2");
         cardN = new SimCard(cards, "card-n");
         cardW = new SimCard(cards, "card-w");
@@ -180,7 +184,7 @@ class FullScenarioE2ETest {
 
     @AfterAll
     void stopMachines() {
-        for (SimCard c : new SimCard[] {cardS, cardS2, cardN, cardNCopy, cardW, cardE, cardX}) {
+        for (SimCard c : new SimCard[] {cardS, cardAuto, cardS2, cardN, cardNCopy, cardW, cardE, cardX}) {
             if (c != null) {
                 c.eject();
             }
@@ -241,6 +245,40 @@ class FullScenarioE2ETest {
 
         issue(cardN, idN, EXPIRY, p2, PIN_N);
         issue(cardW, idW, EXPIRY, p5, PIN_W);
+    }
+
+    @Test
+    @Order(12)
+    void f1IssuedCardsGetSequentialMeaningfulIdsAndPassengersShowWhetherTheyHaveACard() {
+        long p = admin.admin.savePassenger(null, new PassengerProfile("Đỗ Thị Tự Sinh " + run,
+                LocalDate.of(2006, 1, 1), "0912000777", Category.STUDENT), null).id();
+        assertFalse(admin.backend.passenger(p).cardIssued(), "chưa phát hành thì chưa có thẻ");
+        assertTrue(admin.backend.passengers("Tự Sinh " + run, Boolean.FALSE, 0, 50).items().stream()
+                .anyMatch(x -> x.id() == p));
+
+        BusCardClient c = cardAuto.insertInto(admin);
+        IssueResult r = admin.admin.issue(c, null, EXPIRY, p, PIN_AUTO);
+        String id = r.card().cardId();
+        CardIds.Parts parts = CardIds.parse(id).orElseThrow(() -> new AssertionError("mã không tự sinh: " + id));
+        assertAll("mã thẻ đọc được như mã sinh viên",
+                () -> assertEquals(T.getYear(), parts.year()),
+                () -> assertEquals(Category.STUDENT, parts.category()),
+                () -> assertEquals(id, c.getInfo().cardId(), "mã được ghi lên chip"),
+                () -> assertEquals("ACTIVE", admin.backend.card(id).status()));
+        Passenger after = admin.backend.passenger(p);
+        assertAll("hành khách biết mình đã được cấp thẻ nào",
+                () -> assertTrue(after.cardIssued()),
+                () -> assertEquals(id, after.cardId()),
+                () -> assertEquals("ACTIVE", after.cardStatus()),
+                () -> assertTrue(admin.backend.passengers("Tự Sinh " + run, Boolean.TRUE, 0, 50).items().stream()
+                        .anyMatch(x -> x.id() == p)));
+        // Số thứ tự tăng dần, đếm chung mọi đối tượng (khóa dòng bộ đếm trên PostgreSQL).
+        String next = admin.backend.nextCardId(p2).cardId();
+        assertEquals(CardIds.format(T.getYear(), Category.NORMAL, parts.sequence() + 1), next);
+
+        // Thu hồi: hành khách coi như chưa có thẻ (báo cáo f9 tính thẻ này vào danh sách đen, không vào thẻ hoạt động).
+        admin.admin.revoke(id, "kiểm thử mã tự sinh");
+        assertFalse(admin.backend.passenger(p).cardIssued());
     }
 
     // ================================================================== 8: khóa được sinh trên thẻ
@@ -309,6 +347,30 @@ class FullScenarioE2ETest {
         kiosk.profiles.unlock(k, PIN_S_RESET);
         assertEquals(profileP1, kiosk.profiles.workspace().profile(), "profile restored from the backend");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo(), "photo restored from the backend");
+    }
+
+    @Test
+    @Order(25)
+    void f2AdminResetsTheWrongPinCountAndThePassengerKeepsTheOldPinAndProfile() {
+        BusCardClient k = cardS.insertInto(kiosk);
+        for (int i = 0; i < CardConstants.PIN_TRY_LIMIT; i++) {
+            assertThrows(CardStatusException.class, () -> kiosk.kiosk.verifyPin(k, "000000"));
+        }
+        assertEquals(LockReason.PIN, k.getInfo().lockReason());
+        assertEquals("LOCKED", admin.backend.card(idS).status());
+
+        BusCardClient adminSlot = cardS.insertInto(admin);
+        String message = admin.admin.resetPinTries(adminSlot);
+        CardInfo after = adminSlot.getInfo();
+        assertAll("số lần sai được đặt lại, PIN cũ giữ nguyên: " + message,
+                () -> assertEquals(CardState.ACTIVE, after.state()),
+                () -> assertEquals(CardConstants.PIN_TRY_LIMIT, after.pinTriesRemaining()),
+                () -> assertEquals("ACTIVE", admin.backend.card(idS).status()));
+
+        BusCardClient again = cardS.insertInto(kiosk);
+        kiosk.profiles.unlock(again, PIN_S_RESET);
+        assertEquals(profileP1, kiosk.profiles.workspace().profile(), "hồ sơ không bị xóa");
+        assertArrayEquals(photo, kiosk.profiles.workspace().photo(), "ảnh không bị xóa");
     }
 
     // ================================================================== 3: xem và cập nhật hồ sơ
@@ -795,8 +857,9 @@ class FullScenarioE2ETest {
                 () -> assertEquals(765_999, now.topUpTotal() - baseSummary.topUpTotal(),
                         "topUpTotal: paid top-ups only, not the 133.000 transfer"),
                 () -> assertEquals(4, now.activeCards() - baseSummary.activeCards(), "activeCards: N, W, X, S2"),
-                () -> assertEquals(3, now.blacklistedCards() - baseSummary.blacklistedCards(),
-                        "blacklistedCards: S (replaced), E (revoked), N (rollback reported online, contract H4)"),
+                () -> assertEquals(4, now.blacklistedCards() - baseSummary.blacklistedCards(),
+                        "blacklistedCards: S (replaced), E (revoked), AUTO (revoked), N (rollback reported online, "
+                                + "contract H4)"),
                 () -> assertEquals(0, now.anomalies() - baseSummary.anomalies(), "anomalies"));
 
         BackendRejectedException denied = assertThrows(BackendRejectedException.class,

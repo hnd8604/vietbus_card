@@ -243,7 +243,8 @@ class SpecPanelsTest extends SpecSupport {
         for (String b : money) {
             assertTrue(enabled(k, b), "active card: " + b);
         }
-        assertFalse(enabled(k, "Lưu hồ sơ (mã hóa AES trên thẻ)"), "profile is locked until the PIN is entered");
+        assertFalse(enabled(k, "Lưu thay đổi (mã hóa AES trên thẻ)"), "profile is locked until the PIN is entered");
+        assertFalse(enabled(k, "Thay đổi thông tin"), "profile is locked until the PIN is entered");
         for (int i = 0; i < 5; i++) {
             try {
                 app.kiosk.verifyPin(card, "0000");
@@ -256,6 +257,62 @@ class SpecPanelsTest extends SpecSupport {
         for (String b : money) {
             assertFalse(enabled(k, b), "PIN-locked card: " + b);
         }
+    }
+
+    @Test
+    void kioskProfileIsReadOnlyUntilChangeIsPressed() {
+        MainPanel m = main(Role.KIOSK);
+        KioskPanel k = m.kiosk();
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        app.kiosk.verifyPin(card, PIN); // những gì nút "Nhập PIN để xem hồ sơ" làm
+        app.profiles.reload(card);
+        app.slots.refreshCardInfo();
+        settle();
+
+        String name = app.workspace.profile().fullName();
+        assertEquals(name, onEdt(() -> k.fullNameField().getText()), "PIN mở hồ sơ để xem");
+        assertFalse(onEdt(() -> k.fullNameField().isEditable()), "xem thì không sửa được");
+        assertFalse(enabled(k, "Nhập PIN để xem hồ sơ"), "hồ sơ đã mở");
+        assertTrue(enabled(k, "Thay đổi thông tin"));
+        assertFalse(onEdt(() -> button(k, "Lưu thay đổi (mã hóa AES trên thẻ)").isVisible()));
+
+        edt(k::onEditProfile);
+        assertTrue(onEdt(() -> k.fullNameField().isEditable()), "bấm Thay đổi mới sửa được");
+        assertTrue(enabled(k, "Lưu thay đổi (mã hóa AES trên thẻ)"));
+        assertTrue(enabled(k, "Hủy"));
+        assertFalse(onEdt(() -> button(k, "Thay đổi thông tin").isVisible()));
+
+        edt(() -> k.fullNameField().setText("Tên đang gõ dở"));
+        app.slots.refreshCardInfo(); // sự kiện thẻ trong lúc sửa không được xóa chữ đang gõ
+        settle();
+        assertEquals("Tên đang gõ dở", onEdt(() -> k.fullNameField().getText()));
+
+        edt(k::onCancelEdit);
+        assertFalse(onEdt(() -> k.fullNameField().isEditable()), "hủy thì quay về chế độ xem");
+        assertEquals(name, onEdt(() -> k.fullNameField().getText()), "hủy thì bỏ chữ đã gõ");
+        assertEquals(name, app.workspace.profile().fullName(), "hủy không ghi gì lên thẻ");
+        assertTrue(enabled(k, "Thay đổi thông tin"));
+    }
+
+    @Test
+    void adminResetsWrongPinTriesOnlyWhenThereAreSome() {
+        MainPanel m = main(Role.ADMIN);
+        Container admin = onEdt(() -> (Container) m.tabs().getComponentAt(0));
+        String reset = "Mở khóa PIN (đặt lại số lần nhập sai)";
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        app.slots.refreshCardInfo();
+        settle();
+        assertFalse(enabled(admin, reset), "chưa nhập sai lần nào");
+        for (int i = 0; i < 5; i++) {
+            try {
+                app.kiosk.verifyPin(card, "0000");
+            } catch (RuntimeException expected) {
+                // được tính
+            }
+        }
+        app.slots.refreshCardInfo();
+        settle();
+        assertTrue(enabled(admin, reset), "thẻ bị khóa vì nhập sai PIN");
     }
 
     @Test

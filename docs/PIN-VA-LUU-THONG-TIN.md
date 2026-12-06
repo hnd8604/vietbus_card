@@ -23,6 +23,8 @@
 
 **Mở khóa PIN (`UNBLOCK_PIN`, 0x22).** Khi bị khóa do sai 5 lần, chỉ lệnh này gỡ được khóa, lệnh mở khóa thường thì không. Lệnh phải **có chữ ký RSA của bên phát hành** (Admin). Thẻ đặt PIN mới và sinh DEK mới. Không có PIN cũ thì không giải được dữ liệu cũ, nên hồ sơ và ảnh bị xóa và Admin ghi lại từ Backend. Sau đó thẻ quay về trạng thái trước khi bị khóa.
 
+**Đặt lại số lần nhập sai (`RESET_PIN_TRIES`, 0x23).** Dùng khi hành khách vẫn nhớ PIN nhưng đã nhập sai quá số lần (hoặc vài lần). Cũng cần chữ ký bên phát hành (chỉ Admin), payload rỗng. Thẻ đặt bộ đếm về 5 lần, **giữ PIN cũ và DEK**, nên hồ sơ, ảnh vẫn đọc được bằng PIN cũ, không phải ghi lại. Thẻ khóa vì sai PIN quay về trạng thái trước khi khóa; khóa do Admin vẫn giữ. Trên Desktop: tab Quản trị thẻ, nút *Mở khóa PIN (đặt lại số lần nhập sai)*, chỉ bật khi thẻ đã có lần nhập sai.
+
 ## 2. Lưu thông tin hành khách lên thẻ
 
 **Định dạng.** Phía host, [PassengerProfile.java](../common/src/main/java/com/buscard/common/PassengerProfile.java) mã hóa hồ sơ thành chuỗi **TLV** (tag, độ dài, giá trị), tối đa 192 byte:

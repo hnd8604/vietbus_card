@@ -60,6 +60,11 @@ public class CardWorkspace implements CardSlotManager.CardSlotListener {
         pendingPhoto = jpeg;
     }
 
+    /** Bỏ ảnh đã chọn nhưng chưa lưu (hủy thay đổi); hồ sơ và ảnh trên thẻ vẫn mở. */
+    public synchronized void discardPendingPhoto() {
+        pendingPhoto = null;
+    }
+
     public synchronized void clear() {
         cardId = null;
         profile = null;

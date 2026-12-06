@@ -149,6 +149,14 @@ public class BusCardClient {
                 CardCodec.concat(new byte[] {(byte) pin.length}, pin), "UNBLOCK_PIN");
     }
 
+    /**
+     * Admin đặt lại số lần nhập sai PIN về tối đa, giữ nguyên PIN cũ và hồ sơ/ảnh trên thẻ. Thẻ đang khóa vì nhập
+     * sai PIN quay lại trạng thái trước đó; khóa do admin vẫn giữ.
+     */
+    public void resetPinTries(IssuerAuthority issuer) {
+        issuerCommand(issuer, CardConstants.INS_RESET_PIN_TRIES, new byte[0], "RESET_PIN_TRIES");
+    }
+
     // ------------------------------------------------------------------ hồ sơ & ảnh (PIN)
 
     public PassengerProfile readProfile() {

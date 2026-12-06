@@ -49,7 +49,10 @@ public final class PassengerPanel extends JPanel {
             DataTable.number("Mã", 40, Passenger::id), DataTable.text("Họ tên", 180, Passenger::fullName),
             DataTable.text("Ngày sinh", 90, Passenger::dateOfBirth), DataTable.text("Điện thoại", 100,
                     Passenger::phone), DataTable.text("Đối tượng", 130, p -> p.category().label),
-            DataTable.text("Ảnh", 40, p -> p.hasPhoto() ? "Có" : "")));
+            DataTable.text("Ảnh", 40, p -> p.hasPhoto() ? "Có" : ""),
+            DataTable.text("Thẻ", 190, PassengerPanel::cardColumn)));
+    /** Lọc danh sách hành khách theo đã/chưa cấp thẻ; giá trị gửi Backend là {@code issued}. */
+    private final JComboBox<String> issued = new JComboBox<>(new String[] {"Tất cả", "Đã cấp thẻ", "Chưa cấp thẻ"});
     private final JTextField fullName = new JTextField(16);
     private final JTextField dob = new JTextField(10);
     private final JTextField phone = new JTextField(10);
@@ -91,6 +94,7 @@ public final class PassengerPanel extends JPanel {
             }
         });
         query.addActionListener(e -> passengers.firstPage());
+        issued.addActionListener(e -> passengers.firstPage());
         cardQuery.addActionListener(e -> cards.firstPage());
 
         JTabbedPane tabs = new JTabbedPane();
@@ -102,8 +106,8 @@ public final class PassengerPanel extends JPanel {
 
     private JPanel passengerTab() {
         JPanel list = new JPanel(new BorderLayout(0, 8));
-        list.add(UiTheme.row(new JLabel("Tên, điện thoại:"), query, UiTheme.primary("Tìm", passengers::firstPage)),
-                BorderLayout.NORTH);
+        list.add(UiTheme.row(new JLabel("Tên, điện thoại:"), query, issued,
+                UiTheme.primary("Tìm", passengers::firstPage)), BorderLayout.NORTH);
         list.add(passengers, BorderLayout.CENTER);
 
         JPanel form = new JPanel(new BorderLayout(0, 10));
@@ -145,10 +149,20 @@ public final class PassengerPanel extends JPanel {
         loadCards();
     }
 
+    /** Cột "Thẻ": mã và trạng thái thẻ đang cấp, hoặc "Chưa cấp". */
+    static String cardColumn(Passenger p) {
+        return p.cardIssued() ? p.cardId() + " (" + Labels.code(p.cardStatus()) + ")" : "Chưa cấp";
+    }
+
     private void loadPassengers() {
         String q = query.getText().trim();
+        Boolean filter = switch (issued.getSelectedIndex()) {
+            case 1 -> Boolean.TRUE;
+            case 2 -> Boolean.FALSE;
+            default -> null;
+        };
         int page = passengers.page();
-        Async.net(this, () -> app.backend.passengers(q, page, DataTable.PAGE_SIZE),
+        Async.net(this, () -> app.backend.passengers(q, filter, page, DataTable.PAGE_SIZE),
                 (Page<Passenger> p) -> passengers.show(p.items(), p.total()));
     }
 

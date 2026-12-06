@@ -19,6 +19,7 @@ interface AppletConstants {
     byte INS_VERIFY_PIN = (byte) 0x20;
     byte INS_CHANGE_PIN = (byte) 0x21;
     byte INS_UNBLOCK_PIN = (byte) 0x22;
+    byte INS_RESET_PIN_TRIES = (byte) 0x23;
     byte INS_READ_PROFILE = (byte) 0x30;
     byte INS_UPDATE_PROFILE = (byte) 0x31;
     byte INS_READ_PHOTO = (byte) 0x32;

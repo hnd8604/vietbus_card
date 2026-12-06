@@ -18,8 +18,8 @@
 
 | Tab | Vai trò | Chức năng chính | Ảnh minh họa |
 |---|---|---|---|
-| Quản trị thẻ | Admin | Phát hành và kích hoạt thẻ trắng (chọn hành khách, mã thẻ, thời hạn, PIN ban đầu); cấp lại thẻ mất/hỏng kèm chuyển số dư và vé tháng; gia hạn, đổi đối tượng, đặt lại PIN, ghi lại hồ sơ, thu hồi | `02-quan-tri-the.png` |
-| Hành khách và thẻ | Admin | Đăng ký/sửa hành khách (có ảnh); danh sách thẻ đã phát hành với các nút Khóa, Mở khóa, Báo mất, Thu hồi, Cấp lại… (không cần cắm thẻ) | `03-hanh-khach.png`, `03b-the-da-phat-hanh.png` |
+| Quản trị thẻ | Admin | Phát hành và kích hoạt thẻ trắng (chọn hành khách, thời hạn, PIN ban đầu; mã thẻ tự sinh theo thứ tự, ví dụ `VB26H00042` = phát hành 2026, HSSV, thẻ thứ 42 của năm); cấp lại thẻ mất/hỏng kèm chuyển số dư và vé tháng; gia hạn, đổi đối tượng, mở khóa PIN (đặt lại số lần nhập sai, giữ PIN cũ), đặt lại PIN, ghi lại hồ sơ, thu hồi. Khung thẻ đang cắm hiện ý nghĩa mã thẻ và số lần thử PIN còn lại | `02-quan-tri-the.png` |
+| Hành khách và thẻ | Admin | Đăng ký/sửa hành khách (có ảnh), cột "Thẻ" cho biết đã cấp thẻ nào hay chưa cấp, lọc Đã cấp/Chưa cấp; danh sách thẻ đã phát hành với các nút Khóa, Mở khóa, Báo mất, Thu hồi, Cấp lại… (không cần cắm thẻ) | `03-hanh-khach.png`, `03b-the-da-phat-hanh.png` |
 | Danh sách đen | Admin | Thêm/gỡ thẻ gian lận | `04-danh-sach-den.png` |
 | Báo cáo | Admin | Lượt khách và doanh thu theo tuyến, theo ngày (bảng và biểu đồ cột chồng) | `05-bao-cao.png` |
 | Chuyến đi | Admin | Lịch sử chuyến đi toàn hệ thống | `06-chuyen-di.png` |
@@ -37,7 +37,7 @@
 [KioskPanel.java](../desktop/src/main/java/com/buscard/desktop/ui/KioskPanel.java): bên trái là thẻ minh họa, bên phải là bốn tab con.
 
 - **Nạp tiền và vé tháng.** Người dùng nhập số tiền hoặc bấm các nút chọn nhanh, rồi bấm *Nạp tiền vào thẻ*. Thẻ hỏi PIN, sau đó trừ/cộng tiền nguyên tử trên chip. Nhãn đỏ *"Số dư thấp"* hiện khi số dư dưới ngưỡng. Phần vé tháng chọn loại (một tuyến hoặc liên tuyến) và tuyến, hiện giá do Backend báo cùng ngày hết hạn mới (cộng dồn nếu vé còn hạn). Nút *Đổi mã PIN* hỏi PIN cũ, PIN mới rồi nhập lại PIN mới để xác nhận.
-- **Hồ sơ hành khách.** Ban đầu chỉ có nút *Nhập PIN để xem hồ sơ*. PIN đúng thì hiện họ tên, ngày sinh, điện thoại, đối tượng và ảnh, giải mã AES ngay trên thẻ. Nút *Lưu hồ sơ (mã hóa AES trên thẻ)* ghi lên chip và Backend.
+- **Hồ sơ hành khách.** Ban đầu chỉ có nút *Nhập PIN để xem hồ sơ*. PIN đúng thì hiện họ tên, ngày sinh, điện thoại, đối tượng và ảnh, giải mã AES ngay trên thẻ, ở **chế độ xem** (các ô chỉ đọc). Muốn sửa phải bấm *Thay đổi thông tin*: các ô mới sửa được và hiện nút chọn ảnh; *Lưu thay đổi (mã hóa AES trên thẻ)* ghi lên chip và Backend, *Hủy* bỏ những gì đã gõ; cả hai quay về chế độ xem.
 - **Lịch sử giao dịch.** Sau khi nhập PIN, tab hiện hai bảng *Giao dịch* và *Chuyến đi*. Cột trạng thái cho biết *Đã đối soát*, *Chờ đồng bộ* hay *Chữ ký sai*.
 - **Tài khoản hành khách.** Nút *Nhập PIN để mở* cho biết hành khách đã có tài khoản chưa. Chưa có: hành khách tự nhập tên đăng nhập và mật khẩu rồi bấm *Tạo tài khoản*. Đã có (quên mật khẩu): nhập mật khẩu mới rồi bấm *Đặt lại mật khẩu*; các phiên đăng nhập cũ bị đăng xuất.
 

@@ -2,6 +2,7 @@ package com.buscard.backend.repo;
 
 import com.buscard.backend.domain.CardEntity;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,4 +26,10 @@ public interface CardRepository extends JpaRepository<CardEntity, String>, JpaSp
     List<CardEntity> findByPublicKeyHashIsNull();
 
     List<CardEntity> findByPassengerId(Long passengerId);
+
+    List<CardEntity> findByPassengerIdIn(Collection<Long> passengerIds);
+
+    /** Mã thẻ bắt đầu bằng tiền tố (ví dụ "VB26"), để khởi tạo bộ đếm năm từ các thẻ đã có. */
+    @Query("select c.cardId from CardEntity c where c.cardId like concat(:prefix, '%')")
+    List<String> findCardIdsStartingWith(String prefix);
 }

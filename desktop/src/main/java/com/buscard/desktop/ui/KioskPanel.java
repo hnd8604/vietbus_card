@@ -68,7 +68,15 @@ public final class KioskPanel extends CardPanel {
     private final JTextField category = new JTextField(12);
     private final PhotoBox photo = new PhotoBox();
     private final JButton choosePhoto = UiTheme.button("Chọn ảnh...", this::onChoosePhoto);
-    private final JButton saveProfile = UiTheme.primary("Lưu hồ sơ (mã hóa AES trên thẻ)", this::onSaveProfile);
+    private final JButton editProfile = UiTheme.primary("Thay đổi thông tin", this::onEditProfile);
+    private final JButton saveProfile = UiTheme.primary("Lưu thay đổi (mã hóa AES trên thẻ)", this::onSaveProfile);
+    private final JButton cancelEdit = UiTheme.button("Hủy", this::onCancelEdit);
+    private final JLabel profileMode = UiTheme.muted("Nhập PIN để xem hồ sơ trên thẻ");
+    /**
+     * Xem và sửa hồ sơ là hai chế độ tách biệt: sau khi nhập PIN chỉ xem (ô không sửa được); bấm "Thay đổi thông tin"
+     * mới sửa được, rồi "Lưu thay đổi" hoặc "Hủy" để quay về chế độ xem.
+     */
+    private boolean editingProfile;
 
     private final JButton loadHistory = UiTheme.primary("Nhập PIN để xem lịch sử", this::onHistory);
     private final DataTable<Line> transactions = new DataTable<>(List.of(
@@ -170,7 +178,7 @@ public final class KioskPanel extends CardPanel {
 
     private JPanel profileTab() {
         JPanel body = new JPanel(new BorderLayout(16, 10));
-        body.add(UiTheme.row(unlock), BorderLayout.NORTH);
+        body.add(UiTheme.row(unlock, profileMode), BorderLayout.NORTH);
         body.add(UiTheme.form("Họ và tên:", fullName, "Ngày sinh (YYYY-MM-DD):", dob, "Số điện thoại:", phone,
                 "Đối tượng:", category), BorderLayout.CENTER);
         JPanel photoSide = new JPanel(new BorderLayout(0, 6));
@@ -178,7 +186,7 @@ public final class KioskPanel extends CardPanel {
         photoSide.add(photo, BorderLayout.CENTER);
         photoSide.add(choosePhoto, BorderLayout.SOUTH);
         body.add(photoSide, BorderLayout.EAST);
-        body.add(UiTheme.row(saveProfile), BorderLayout.SOUTH);
+        body.add(UiTheme.row(editProfile, saveProfile, cancelEdit), BorderLayout.SOUTH);
         JPanel tab = new JPanel(new BorderLayout());
         tab.setBorder(BorderFactory.createEmptyBorder(12, 4, 4, 4));
         tab.add(UiTheme.createSectionCard("Hồ sơ hành khách trên thẻ", body), BorderLayout.NORTH);
@@ -263,7 +271,6 @@ public final class KioskPanel extends CardPanel {
         topUp.setEnabled(active);
         buyPass.setEnabled(active);
         changePin.setEnabled(active);
-        unlock.setEnabled(active);
         loadHistory.setEnabled(active);
         boolean issued = card != null && card.state() != CardState.INSTALLED;
         balance.setText(issued ? Money.format(card.balance()) : "-");
@@ -271,6 +278,7 @@ public final class KioskPanel extends CardPanel {
         passState.setText("Vé tháng: " + (issued
                 ? Labels.pass(card.passType(), card.passRoute(), card.passExpiry()) : "-"));
         if (newCard) {
+            editingProfile = false;
             transactions.show(List.of());
             trips.show(List.of());
             quotePass();
@@ -291,17 +299,45 @@ public final class KioskPanel extends CardPanel {
 
     private void showWorkspace() {
         boolean open = card != null && app.workspace.isOpenFor(card.cardId());
-        PassengerProfile p = open ? app.workspace.profile() : null;
-        fullName.setText(p == null ? "" : p.fullName());
-        dob.setText(p == null || p.dateOfBirth() == null ? "" : p.dateOfBirth().toString());
-        phone.setText(p == null ? "" : p.phone());
+        if (!open) {
+            editingProfile = false;
+        }
+        if (!editingProfile) {
+            // Đang sửa thì giữ những gì người dùng đã gõ; chỉ nạp lại từ thẻ ở chế độ xem.
+            PassengerProfile p = open ? app.workspace.profile() : null;
+            fullName.setText(p == null ? "" : p.fullName());
+            dob.setText(p == null || p.dateOfBirth() == null ? "" : p.dateOfBirth().toString());
+            phone.setText(p == null ? "" : p.phone());
+        }
         category.setText(card == null || !open ? "" : card.category().label);
         photo.show(open ? app.workspace.photo() : null);
         for (JTextField f : new JTextField[] {fullName, dob, phone}) {
             f.setEnabled(open);
+            f.setEditable(editingProfile);
         }
-        choosePhoto.setEnabled(open);
-        saveProfile.setEnabled(open);
+        boolean active = card != null && card.state() == CardState.ACTIVE;
+        unlock.setEnabled(active && !open);
+        choosePhoto.setVisible(editingProfile);
+        choosePhoto.setEnabled(editingProfile);
+        editProfile.setEnabled(open && !editingProfile);
+        editProfile.setVisible(!editingProfile);
+        saveProfile.setVisible(editingProfile);
+        saveProfile.setEnabled(editingProfile);
+        cancelEdit.setVisible(editingProfile);
+        cancelEdit.setEnabled(editingProfile);
+        profileMode.setText(!open ? "Nhập PIN để xem hồ sơ trên thẻ" : editingProfile
+                ? "Đang sửa: sửa xong bấm \"Lưu thay đổi\", hoặc \"Hủy\" để bỏ"
+                : "Đang xem (chỉ đọc). Bấm \"Thay đổi thông tin\" để sửa");
+    }
+
+    /** Phạm vi package cho test giao diện. */
+    boolean isEditingProfile() {
+        return editingProfile;
+    }
+
+    /** Phạm vi package cho test giao diện: ô họ tên của tab hồ sơ. */
+    JTextField fullNameField() {
+        return fullName;
     }
 
     // ------------------------------------------------------------------ thao tác
@@ -397,6 +433,21 @@ public final class KioskPanel extends CardPanel {
         }
     }
 
+    void onEditProfile() {
+        if (card == null || !app.workspace.isOpenFor(card.cardId())) {
+            return;
+        }
+        editingProfile = true;
+        showWorkspace();
+        fullName.requestFocusInWindow();
+    }
+
+    void onCancelEdit() {
+        editingProfile = false;
+        app.workspace.discardPendingPhoto();
+        showWorkspace();
+    }
+
     private void onSaveProfile() {
         try {
             PassengerProfile edited = Inputs.profile(fullName.getText(), dob.getText(), phone.getText(),
@@ -404,7 +455,11 @@ public final class KioskPanel extends CardPanel {
             withCard(c -> {
                 app.profiles.save(c, edited);
                 return null;
-            }, done -> Dialogs.info(this, "Đã lưu hồ sơ lên thẻ và Backend"));
+            }, done -> {
+                editingProfile = false;
+                showWorkspace();
+                Dialogs.info(this, "Đã lưu hồ sơ lên thẻ và Backend");
+            });
         } catch (RuntimeException e) {
             Dialogs.error(this, Errors.describe(e));
         }

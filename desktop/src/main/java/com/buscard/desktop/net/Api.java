@@ -92,12 +92,20 @@ public final class Api {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    /** {@code cardIssued}: đang có thẻ (chưa thu hồi, chưa bị thay); {@code cardId}, {@code cardStatus} của thẻ đó. */
     public record Passenger(Long id, String fullName, LocalDate dateOfBirth, String phone, Category category,
-                            boolean hasPhoto, String createdAt, String updatedAt) {
+                            boolean hasPhoto, boolean cardIssued, String cardId, String cardStatus, String createdAt,
+                            String updatedAt) {
         @Override
         public String toString() {
-            return fullName + " (#" + id + ", " + category.label + ")";
+            return fullName + " (#" + id + ", " + category.label + ") · "
+                    + (cardIssued ? "đã có thẻ " + cardId : "chưa cấp thẻ");
         }
+    }
+
+    /** Mã thẻ tự sinh Backend vừa giữ chỗ, kèm ý nghĩa của nó. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record NextCardId(String cardId, String description) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

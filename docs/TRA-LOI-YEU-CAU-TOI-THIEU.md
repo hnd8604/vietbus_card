@@ -124,6 +124,7 @@ Mã nguồn: [PinCommands.java](../card-applet/src/main/java/com/buscard/applet/
 | `20` | VERIFY_PIN (**kiểm tra PIN**) | Máy bán vé | Thẻ PERSONALIZED hoặc ACTIVE |
 | `21` | CHANGE_PIN (**đổi PIN**) | Máy bán vé | Đã nhập đúng PIN trong phiên |
 | `22` | UNBLOCK_PIN (**mở khóa, đặt PIN mới**) | Admin | Có chữ ký của Backend (nhà phát hành) |
+| `23` | RESET_PIN_TRIES (**đặt lại số lần nhập sai, giữ PIN cũ**) | Admin | Có chữ ký của Backend (nhà phát hành) |
 
 Ví dụ APDU kiểm tra PIN `1234`:
 
@@ -329,7 +330,7 @@ Thẻ có thể chứa nhiều applet; AID là "địa chỉ" để chọn đún
 | Nhóm | INS | Cần gì |
 |---|---|---|
 | Công khai | `10` GET_INFO, `11` GET_PUBLIC_KEY, `12` INTERNAL_AUTH, `13` GET_CHALLENGE | Không cần PIN |
-| PIN | `20` VERIFY, `21` CHANGE, `22` UNBLOCK | CHANGE cần PIN; UNBLOCK cần chữ ký nhà phát hành |
+| PIN | `20` VERIFY, `21` CHANGE, `22` UNBLOCK, `23` RESET_PIN_TRIES | CHANGE cần PIN; UNBLOCK và RESET_PIN_TRIES cần chữ ký nhà phát hành |
 | Hồ sơ | `30`/`31` đọc/ghi hồ sơ, `32`/`33` đọc/ghi ảnh | PIN |
 | Ví | `40` TOP_UP, `43` BUY_PASS, `44` GET_LAST_TX | Nạp, mua: PIN + chữ ký nhà phát hành |
 | Chuyến đi | `41` TAP_IN, `42` TAP_OUT | Không cần PIN, chỉ cần thẻ ACTIVE |

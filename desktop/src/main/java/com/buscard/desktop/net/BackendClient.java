@@ -13,6 +13,7 @@ import com.buscard.desktop.net.Api.Login;
 import com.buscard.desktop.net.Api.Role;
 import com.buscard.desktop.net.Api.Page;
 import com.buscard.desktop.net.Api.PassQuote;
+import com.buscard.desktop.net.Api.NextCardId;
 import com.buscard.desktop.net.Api.Passenger;
 import com.buscard.desktop.net.Api.PortalAccount;
 import com.buscard.desktop.net.Api.PortalCard;
@@ -349,7 +350,13 @@ public class BackendClient {
     }
 
     public Page<Passenger> passengers(String q, int page, int size) {
-        return page("/api/passengers", Passenger.class, params("q", q, "page", page, "size", size));
+        return passengers(q, null, page, size);
+    }
+
+    /** {@code issued}: true chỉ hành khách đã có thẻ, false chỉ người chưa có, null là tất cả. */
+    public Page<Passenger> passengers(String q, Boolean issued, int page, int size) {
+        return page("/api/passengers", Passenger.class,
+                params("q", q, "issued", issued, "page", page, "size", size));
     }
 
     public Passenger passenger(long id) {
@@ -410,6 +417,12 @@ public class BackendClient {
         return parse(send("POST", "/api/cards/" + enc(oldCardId) + "/reissue", Map.of("newCardId", newCardId,
                 "publicKeyBase64", publicKeyBase64, "cardExpiry", expiry.toString(), "reason", reason), true),
                 type(Card.class));
+    }
+
+    /** Giữ chỗ mã thẻ tự sinh kế tiếp (ADMIN) cho hành khách; mỗi lần gọi tốn một số thứ tự. */
+    public NextCardId nextCardId(long passengerId) {
+        return parse(send("POST", "/api/cards/next-id", Map.of("passengerId", passengerId), true),
+                type(NextCardId.class));
     }
 
     /** Chỉ cho thẻ chưa có hành khách; đối tượng phải khớp. */

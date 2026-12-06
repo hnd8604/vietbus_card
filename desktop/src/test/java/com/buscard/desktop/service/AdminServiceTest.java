@@ -200,6 +200,98 @@ class AdminServiceTest extends DesktopTest {
         assertNotNull(card.readProfile());
     }
 
+    @Test
+    void resetPinTriesKeepsThePinProfileAndPhotoAndUnlocksTheCard() {
+        BusCardClient card = issued("BC01", Category.STUDENT, 0, PHOTO);
+        for (int i = 0; i < 5; i++) {
+            assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
+        }
+        assertEquals(LockReason.PIN, info().lockReason());
+        assertEquals("LOCKED", server.cards.get("BC01").state);
+
+        String message = app.admin.resetPinTries(card);
+        assertTrue(message.contains("5/5"), message);
+        assertEquals(CardState.ACTIVE, info().state());
+        assertEquals(5, info().pinTriesRemaining());
+        assertEquals("ACTIVE", server.cards.get("BC01").state, "Backend biết thẻ dùng được trở lại");
+        assertTrue(server.signRequests.stream().anyMatch(n -> n.path("ins").asInt() == 0x23));
+        card.select();
+        card.verifyPin(PIN); // PIN cũ vẫn dùng được
+        assertEquals("Hành khách BC01", card.readProfile().fullName());
+        assertArrayEquals(PHOTO, card.readPhoto(info().photoLength()));
+    }
+
+    @Test
+    void resetPinTriesAfterAFewWrongPinsAndNothingToDoOtherwise() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        assertTrue(app.admin.resetPinTries(card).contains("không cần"));
+        assertTrue(server.signRequests.stream().noneMatch(n -> n.path("ins").asInt() == 0x23));
+        assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
+        assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
+        assertEquals(3, info().pinTriesRemaining());
+        app.admin.resetPinTries(card);
+        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(CardState.ACTIVE, info().state());
+    }
+
+    @Test
+    void resetPinTriesKeepsAnAdminLock() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        for (int i = 0; i < 5; i++) {
+            assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
+        }
+        app.admin.lock("BC01", "nghi gian lận");
+        app.admin.applyStatusToChip(card);
+        String message = app.admin.resetPinTries(card);
+        assertTrue(message.contains("quản trị khóa"), message);
+        assertEquals(CardState.LOCKED, info().state());
+        assertEquals(LockReason.ADMIN, info().lockReason());
+        assertEquals(5, info().pinTriesRemaining());
+    }
+
+    // ------------------------------------------------------------------ mã thẻ tự sinh
+
+    @Test
+    void issueWithoutAnIdGetsTheNextSequentialMeaningfulId() {
+        long student = server.addPassenger("Trần Học", Category.STUDENT, null);
+        IssueResult first = app.admin.issue(blank("slot_1"), null, EXPIRY, student, PIN);
+        String year = String.format("%02d", TODAY.getYear() % 100);
+        assertEquals("VB" + year + "H00001", first.card().cardId());
+        assertEquals("VB" + year + "H00001", info().cardId(), "mã tự sinh được ghi lên chip");
+        assertTrue(first.steps().stream().anyMatch(s -> s.contains("Học sinh - Sinh viên")), first.steps().toString());
+
+        long elder = server.addPassenger("Lê Lão", Category.ELDERLY, null);
+        app.slots.eject();
+        IssueResult second = app.admin.issue(blank("slot_2"), "", EXPIRY, elder, PIN);
+        assertEquals("VB" + year + "C00002", second.card().cardId(), "số thứ tự đếm chung mọi đối tượng");
+    }
+
+    @Test
+    void reissueWithoutAnIdAlsoGetsTheNextId() {
+        oldCardWithPass();
+        BusCardClient fresh = blank("slot_2");
+        IssueResult r = app.admin.reissue(fresh, "BC01", null, EXPIRY, "Thẻ hỏng", NEW_PIN, NOW);
+        String year = String.format("%02d", TODAY.getYear() % 100);
+        assertEquals("VB" + year + "T00001", r.card().cardId());
+        assertEquals("REPLACED", server.cards.get("BC01").adminStatus);
+        assertEquals(340_000, info().balance());
+    }
+
+    @Test
+    void passengersShowWhetherTheyHaveACard() {
+        long without = server.addPassenger("Chưa Có", Category.NORMAL, null);
+        issued("BC01", Category.NORMAL, 0);
+        var all = app.backend.passengers("", 0, 50).items();
+        var holder = all.stream().filter(p -> "BC01".equals(p.cardId())).findFirst().orElseThrow();
+        assertTrue(holder.cardIssued());
+        assertEquals("ACTIVE", holder.cardStatus());
+        assertFalse(app.backend.passenger(without).cardIssued());
+        assertEquals(List.of(without), app.backend.passengers("", false, 0, 50).items().stream()
+                .map(p -> p.id()).toList());
+        app.admin.revoke("BC01", "thu hồi");
+        assertFalse(app.backend.passenger(holder.id()).cardIssued(), "thẻ thu hồi thì chưa có thẻ");
+    }
+
     // ------------------------------------------------------------------ cấp lại
 
     private BusCardClient oldCardWithPass() {

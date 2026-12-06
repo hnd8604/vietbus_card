@@ -12,7 +12,7 @@
 |---|---|
 | `IdentityCommands` | `GET_INFO` 10, `GET_PUBLIC_KEY` 11, `INTERNAL_AUTH` 12 |
 | `IssuerAuth` | `GET_CHALLENGE` 13 và kiểm tra chữ ký bên phát hành |
-| `PinCommands` | `VERIFY_PIN` 20, `CHANGE_PIN` 21, `UNBLOCK_PIN` 22 |
+| `PinCommands` | `VERIFY_PIN` 20, `CHANGE_PIN` 21, `UNBLOCK_PIN` 22, `RESET_PIN_TRIES` 23 |
 | `ProfileCommands` | `READ/UPDATE_PROFILE` 30/31, `READ/WRITE_PHOTO` 32/33 |
 | `WalletCommands` | `TOP_UP` 40, `BUY_PASS` 43, `GET_LAST_TX` 44 |
 | `TripCommands` | `TAP_IN` 41, `TAP_OUT` 42 |
@@ -41,13 +41,13 @@ Dữ liệu phiên (chuỗi thử thách, DEK đã mở, vùng tính toán tạm
 
 1. **`PERSONALIZE`** (thẻ trắng, Admin phát hành): ghi mã thẻ, hạn thẻ, đối tượng, khóa công khai của bên phát hành và PIN ban đầu. **Thẻ tự sinh cặp khóa RSA** (`genKeyPair()`), khóa riêng không bao giờ rời thẻ. Thẻ trả khóa công khai để Backend lưu.
 2. **`ACTIVATE`** (cần chữ ký bên phát hành): PERSONALIZED → ACTIVE. Chỉ thẻ ACTIVE mới nạp tiền và quẹt được.
-3. **`SET_STATUS`** (cần chữ ký): khóa, mở khóa, thu hồi. Thẻ bị khóa vì sai PIN thì không mở được bằng lệnh này mà phải dùng `UNBLOCK_PIN`.
+3. **`SET_STATUS`** (cần chữ ký): khóa, mở khóa, thu hồi. Thẻ bị khóa vì sai PIN thì không mở được bằng lệnh này mà phải dùng `UNBLOCK_PIN` hoặc `RESET_PIN_TRIES`.
 4. **`UPDATE_PARAMS`** (cần chữ ký): đổi đối tượng ưu tiên, gia hạn thẻ.
 
 ## 4. PIN và hồ sơ mã hóa
 
 Tóm tắt (chi tiết ở [PIN-VA-LUU-THONG-TIN.md](PIN-VA-LUU-THONG-TIN.md)):
-- PIN dài 4–8 ký tự. Sai 5 lần thì thẻ chuyển sang LOCKED, và chỉ `UNBLOCK_PIN` có chữ ký bên phát hành mới gỡ được.
+- PIN dài 4–8 ký tự. Sai 5 lần thì thẻ chuyển sang LOCKED, và chỉ lệnh có chữ ký bên phát hành mới gỡ được: `UNBLOCK_PIN` (đặt PIN mới, xóa hồ sơ/ảnh) hoặc `RESET_PIN_TRIES` (đặt lại số lần sai, giữ PIN cũ và dữ liệu).
 - Hồ sơ và ảnh được mã hóa bằng khóa ngẫu nhiên **DEK**. DEK được bọc bằng **KEK = SHA-256(PIN ‖ salt)**, nên phải nhập đúng PIN thì mới mở được DEK để đọc/ghi hồ sơ.
 - Lệnh nhạy cảm (đọc/sửa hồ sơ, nạp tiền, mua vé tháng, đổi PIN) yêu cầu PIN. **Quẹt lên/xuống xe không cần PIN.**
 
