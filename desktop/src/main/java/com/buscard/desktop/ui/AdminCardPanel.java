@@ -12,9 +12,12 @@ import com.buscard.desktop.service.AdminService.IssueResult;
 import com.buscard.desktop.service.Errors;
 import com.buscard.desktop.service.Inputs;
 import com.buscard.desktop.service.Labels;
+import com.buscard.desktop.service.ServiceException;
+import com.formdev.flatlaf.FlatClientProperties;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
-import java.awt.GridLayout;
+import java.awt.Font;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,9 +25,11 @@ import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
@@ -32,92 +37,177 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 
-/** Phát hành, cấp lại và bảo trì thẻ trong khe. */
+/**
+ * "Thẻ đang cắm": nội dung đổi theo thẻ trong khe. Không có thẻ thì hướng dẫn cắm thẻ; thẻ trắng thì phát hành hoặc
+ * cấp lại; thẻ đã phát hành thì các thao tác bảo trì chia nhóm; thẻ đã thu hồi thì không còn thao tác.
+ */
 public final class AdminCardPanel extends CardPanel {
 
     private static final String AUTO_ID = "Tự sinh khi phát hành";
+    private static final String NONE = "none";
+    private static final String BLANK = "blank";
+    private static final String ISSUED = "issued";
+    private static final String REVOKED = "revoked";
+    private static final String MODE_NEW = "new";
+    private static final String MODE_REPLACE = "replace";
 
+    private final Navigator nav;
     private final SmartCardVisualPanel visual = new SmartCardVisualPanel();
+    private final JLabel idMeaning = UiTheme.muted(" ");
+    private final CardLayout views = new CardLayout();
+    private final JPanel view = new JPanel(views);
+    private final JLabel waiting = new JLabel(" ");
 
-    private final JTextField passengerQuery = new JTextField(12);
+    // Thẻ trắng: phát hành mới hoặc thay thẻ
+    private final JToggleButton modeNew = modeButton("Thẻ mới cho hành khách");
+    private final JToggleButton modeReplace = modeButton("Thay thẻ mất hoặc hỏng");
+    private final CardLayout modes = new CardLayout();
+    private final JPanel modeView = new JPanel(modes);
+
+    private final JTextField passengerQuery = new JTextField(14);
     private final JComboBox<Passenger> passenger = new JComboBox<>();
-    private final JTextField cardId = autoId();
     private final JTextField years = new JTextField("5", 4);
     private final JPasswordField pin = new JPasswordField(10);
+    private final JPasswordField pinAgain = new JPasswordField(10);
     private final JButton issue = UiTheme.primary("Phát hành và kích hoạt", this::onIssue);
 
     private final JTextField oldCardId = new JTextField(14);
-    private final JTextField newCardId = autoId();
-    private final JTextField newYears = new JTextField("5", 4);
     private final JTextField reason = new JTextField(18);
+    private final JTextField newYears = new JTextField("5", 4);
     private final JPasswordField newPin = new JPasswordField(10);
-    private final JButton reissue = UiTheme.primary("Cấp lại, chuyển số dư và vé tháng", this::onReissue);
+    private final JPasswordField newPinAgain = new JPasswordField(10);
+    private final JButton reissue = UiTheme.primary("Cấp lại thẻ", this::onReissue);
 
-    private final JLabel draft = UiTheme.muted(" ");
-    private final JLabel idMeaning = UiTheme.muted(" ");
+    // Thẻ đã phát hành
+    private final JPanel draftBanner;
+    private final JButton resume = UiTheme.primary("Tiếp tục phát hành", this::onResume);
     private final JLabel pinTries = UiTheme.muted(" ");
-    private final JButton resume = UiTheme.button("Tiếp tục phát hành dở dang", this::onResume);
-    private final JButton applyStatus = UiTheme.button("Áp trạng thái Backend lên chip", () -> act(
-            c -> app.admin.applyStatusToChip(c)));
     private final JButton renew = UiTheme.button("Gia hạn thẻ", this::onRenew);
     private final JButton changeCategory = UiTheme.button("Đổi đối tượng ưu tiên", this::onCategory);
-    private final JButton resetTries = UiTheme.button("Mở khóa PIN (đặt lại số lần nhập sai)", this::onResetTries);
-    private final JButton resetPin = UiTheme.button("Đặt lại PIN, ghi lại hồ sơ", this::onResetPin);
+    private final JButton resetTries = UiTheme.button("Mở khóa PIN", this::onResetTries);
+    private final JButton resetPin = UiTheme.button("Đặt lại PIN", this::onResetPin);
+    private final JButton applyStatus = UiTheme.button("Áp trạng thái Backend lên chip", () -> act(
+            c -> app.admin.applyStatusToChip(c)));
     private final JButton restore = UiTheme.button("Ghi lại hồ sơ từ Backend", this::onRestore);
     private final JButton revoke = UiTheme.danger("Thu hồi thẻ vĩnh viễn", this::onRevoke);
 
-    public AdminCardPanel(AppContext app) {
+    public AdminCardPanel(AppContext app, Navigator nav) {
         super(app);
+        this.nav = nav;
         UiTheme.screen(this);
+        draftBanner = UiTheme.banner(new JLabel("Thẻ này phát hành chưa xong. Nhập lại PIN đã đặt để làm tiếp."),
+                UiTheme.Tone.WARN, resume);
 
+        JPanel preview = new JPanel(new BorderLayout(0, 8));
+        preview.add(visual, BorderLayout.NORTH);
+        preview.add(idMeaning, BorderLayout.CENTER);
         JPanel left = new JPanel();
         left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-                JPanel preview = new JPanel(new BorderLayout(0, 4));
-        preview.add(visual, BorderLayout.NORTH);
-        JPanel facts = new JPanel(new GridLayout(0, 1, 0, 2));
-        facts.setOpaque(false);
-        facts.add(idMeaning);
-        facts.add(pinTries);
-        preview.add(facts, BorderLayout.CENTER);
-        left.add(UiTheme.createSectionCard("Thẻ đang cắm", preview));
-        left.add(Box.createVerticalStrut(12));
-        JPanel tools = new JPanel(new GridLayout(0, 1, 0, 6));
-        for (Component c : new Component[] {draft, resume, applyStatus, renew, changeCategory, resetTries, resetPin,
-                restore, revoke}) {
-            tools.add(c);
-        }
-        left.add(UiTheme.createSectionCard("Thao tác trên thẻ", tools));
+        left.add(UiTheme.createSectionCard("Thẻ trong khe", preview));
         add(UiTheme.side(left, 350), BorderLayout.WEST);
 
-        JPanel issueBody = new JPanel(new BorderLayout(0, 8));
-        JPanel search = UiTheme.row(passengerQuery, UiTheme.button("Tìm", this::loadPassengers));
-        issueBody.add(UiTheme.form("Tìm hành khách:", search, "Hành khách:", passenger, "Mã thẻ:", cardId,
-                "Thời hạn (năm):", years, "Mã PIN ban đầu:", pin), BorderLayout.CENTER);
-        issueBody.add(issue, BorderLayout.SOUTH);
+        JLabel hint = new JLabel("<html><div style='text-align:center;width:360px'>Chọn khe ở thanh phía trên rồi "
+                + "bấm <b>Cắm thẻ</b>.<br>Thẻ trắng sẽ hiện form phát hành; thẻ đã phát hành hiện các thao tác bảo "
+                + "trì.</div></html>");
+        JPanel none = UiTheme.emptyState("Chưa có thẻ trong khe", hint);
+        waiting.setFont(UiTheme.font(Font.BOLD, 13));
+        waiting.setForeground(UiTheme.PRIMARY_DARK);
+        waiting.setHorizontalAlignment(JLabel.CENTER);
+        JPanel noneBox = new JPanel(new BorderLayout());
+        noneBox.setOpaque(false);
+        noneBox.add(none, BorderLayout.CENTER);
+        noneBox.add(waiting, BorderLayout.SOUTH);
+        view.add(noneBox, NONE);
+        view.add(scroll(blankView()), BLANK);
+        view.add(scroll(issuedView()), ISSUED);
+        view.add(UiTheme.emptyState("Thẻ đã bị thu hồi", new JLabel("<html><div style='text-align:center;"
+                + "width:360px'>Thẻ này không dùng lại được. Nếu là thẻ ảo, có thể rút thẻ rồi bấm <b>Reset</b> "
+                + "để làm trắng khe.</div></html>")), REVOKED);
+        view.setOpaque(false);
+        add(view, BorderLayout.CENTER);
 
-        JPanel reissueBody = new JPanel(new BorderLayout(0, 8));
-        reissueBody.add(UiTheme.form("Mã thẻ cũ:", oldCardId, "Lý do:", reason, "Mã thẻ mới:", newCardId,
-                "Thời hạn (năm):", newYears, "Mã PIN thẻ mới:", newPin), BorderLayout.CENTER);
-        reissueBody.add(reissue, BorderLayout.SOUTH);
+        passengerQuery.addActionListener(e -> loadPassengers());
+        passengerQuery.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Tên hoặc số điện thoại");
+        passenger.setRenderer(passengerRenderer());
+        cardChanged(true);
+    }
 
-        JPanel right = new JPanel();
-        right.setOpaque(false);
-        right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
-        right.add(UiTheme.createSectionCard("Phát hành thẻ mới (cần cắm thẻ trắng)", issueBody));
-        right.add(Box.createVerticalStrut(12));
-        right.add(UiTheme.createSectionCard("Cấp lại thẻ mất / hỏng (cần cắm thẻ trắng)", reissueBody));
+    private static JToggleButton modeButton(String text) {
+        JToggleButton b = new JToggleButton(text);
+        b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TAB);
+        b.setFont(UiTheme.font(Font.BOLD, 13));
+        return b;
+    }
+
+    private static JScrollPane scroll(JPanel content) {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(right, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(top);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(UiTheme.BG_CANVAS);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        add(scroll, BorderLayout.CENTER);
-        passengerQuery.addActionListener(e -> loadPassengers());
-        cardChanged(true);
+        top.add(content, BorderLayout.NORTH);
+        JScrollPane s = new JScrollPane(top);
+        s.setBorder(BorderFactory.createEmptyBorder());
+        s.setOpaque(false);
+        s.getViewport().setOpaque(false);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        return s;
+    }
+
+    private static JPanel stack(Component... parts) {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                p.add(Box.createVerticalStrut(12));
+            }
+            ((JComponent) parts[i]).setAlignmentX(Component.LEFT_ALIGNMENT);
+            p.add(parts[i]);
+        }
+        return p;
+    }
+
+    // ------------------------------------------------------------------ thẻ trắng
+
+    private JPanel blankView() {
+        ButtonGroup g = new ButtonGroup();
+        g.add(modeNew);
+        g.add(modeReplace);
+        modeNew.addActionListener(e -> modes.show(modeView, MODE_NEW));
+        modeReplace.addActionListener(e -> modes.show(modeView, MODE_REPLACE));
+        modeNew.setSelected(true);
+        JPanel tabs = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        tabs.setOpaque(false);
+        tabs.add(modeNew);
+        tabs.add(modeReplace);
+
+        JPanel search = new JPanel(new BorderLayout(6, 0));
+        search.setOpaque(false);
+        search.add(passengerQuery, BorderLayout.CENTER);
+        search.add(UiTheme.button("Tìm", this::loadPassengers), BorderLayout.EAST);
+        JButton register = UiTheme.button("Đăng ký hành khách mới...", nav::registerPassenger);
+        JPanel who = new JPanel(new BorderLayout(0, 6));
+        who.add(UiTheme.form("Tìm:", search, "Hành khách:", passenger), BorderLayout.CENTER);
+        who.add(UiTheme.row(UiTheme.muted("Chưa có hồ sơ?"), register), BorderLayout.SOUTH);
+
+        JPanel newCard = new JPanel(new BorderLayout(0, 10));
+        newCard.add(UiTheme.form("Mã thẻ:", autoId(), "Thời hạn (năm):", years, "Mã PIN ban đầu:", pin,
+                "Nhập lại PIN:", pinAgain), BorderLayout.CENTER);
+        newCard.add(UiTheme.row(issue, UiTheme.muted("Hành khách tự đổi PIN tại máy bán vé")), BorderLayout.SOUTH);
+        modeView.add(stack(UiTheme.createSectionCard("1. Chọn hành khách", who),
+                UiTheme.createSectionCard("2. Thông tin thẻ", newCard)), MODE_NEW);
+
+        JPanel replace = new JPanel(new BorderLayout(0, 10));
+        replace.add(UiTheme.form("Mã thẻ cũ:", oldCardId, "Lý do:", reason, "Mã thẻ mới:", autoId(),
+                "Thời hạn (năm):", newYears, "Mã PIN thẻ mới:", newPin, "Nhập lại PIN:", newPinAgain),
+                BorderLayout.CENTER);
+        replace.add(UiTheme.row(reissue, UiTheme.muted("Thẻ cũ bị vô hiệu; số dư và vé tháng còn hạn chuyển sang "
+                + "thẻ mới")), BorderLayout.SOUTH);
+        modeView.add(stack(UiTheme.createSectionCard("Thay thẻ", replace)), MODE_REPLACE);
+        modeView.setOpaque(false);
+
+        return stack(tabs, modeView);
     }
 
     /**
@@ -133,6 +223,49 @@ public final class AdminCardPanel extends CardPanel {
         return f;
     }
 
+    private static DefaultListCellRenderer passengerRenderer() {
+        return new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+                                                          boolean focus) {
+                String text = value instanceof Passenger p ? p.fullName() + " · " + p.category().label
+                        + (p.phone() == null || p.phone().isBlank() ? "" : " · " + p.phone())
+                        + (p.cardIssued() ? " · đã có thẻ " + p.cardId() : "") : "";
+                return super.getListCellRendererComponent(list, text, index, selected, focus);
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ thẻ đã phát hành
+
+    private JPanel issuedView() {
+        JPanel info = new JPanel(new BorderLayout(0, 8));
+        info.add(UiTheme.muted("Hạn thẻ và đối tượng ưu tiên được ghi lên chip để máy quẹt tính giá."),
+                BorderLayout.NORTH);
+        info.add(UiTheme.row(renew, changeCategory), BorderLayout.CENTER);
+
+        JPanel pinBox = new JPanel(new BorderLayout(0, 8));
+        pinBox.add(pinTries, BorderLayout.NORTH);
+        pinBox.add(UiTheme.row(resetTries, resetPin), BorderLayout.CENTER);
+        resetTries.setToolTipText("Đặt lại số lần nhập sai; hành khách tiếp tục dùng PIN cũ");
+        resetPin.setToolTipText("Đặt PIN mới; hồ sơ và ảnh được ghi lại từ Backend vì chúng mã hóa bằng PIN");
+
+        JPanel sync = new JPanel(new BorderLayout(0, 8));
+        sync.add(UiTheme.muted("Dùng khi chip và Backend lệch nhau, ví dụ thẻ bị khóa ở Backend lúc không cắm."),
+                BorderLayout.NORTH);
+        sync.add(UiTheme.row(applyStatus, restore), BorderLayout.CENTER);
+
+        JPanel danger = new JPanel(new BorderLayout(0, 8));
+        danger.add(UiTheme.muted("Thẻ bị vô hiệu trên chip và Backend, không khôi phục được."), BorderLayout.NORTH);
+        danger.add(UiTheme.row(revoke), BorderLayout.CENTER);
+
+        return stack(draftBanner, UiTheme.createSectionCard("Thông tin thẻ", info),
+                UiTheme.createSectionCard("Mã PIN", pinBox),
+                UiTheme.createSectionCard("Đồng bộ với Backend", sync),
+                UiTheme.createSectionCard("Thu hồi", danger));
+    }
+
+    // ------------------------------------------------------------------ dữ liệu
 
     public void loadPassengers() {
         String q = passengerQuery.getText().trim();
@@ -147,32 +280,56 @@ public final class AdminCardPanel extends CardPanel {
         });
     }
 
+    /** Điền sẵn form phát hành cho {@code p} (từ "Hành khách và thẻ"). */
+    void prepareIssue(Passenger p) {
+        modeNew.setSelected(true);
+        modes.show(modeView, MODE_NEW);
+        passengerQuery.setText(p.fullName());
+        passenger.removeAllItems();
+        passenger.addItem(p);
+        passenger.setSelectedItem(p);
+        waiting.setText("Đang chuẩn bị phát hành cho " + p.fullName() + ": hãy cắm một thẻ trắng.");
+        pin.requestFocusInWindow();
+        remindBlank();
+    }
+
     /** Điền sẵn form cấp lại (từ danh sách thẻ). */
     void prepareReissue(String cardToReplace) {
+        modeReplace.setSelected(true);
+        modes.show(modeView, MODE_REPLACE);
         oldCardId.setText(cardToReplace);
+        waiting.setText("Đang chuẩn bị cấp lại thẻ " + cardToReplace + ": hãy cắm một thẻ trắng.");
         reason.requestFocusInWindow();
+        remindBlank();
+    }
+
+    private void remindBlank() {
+        if (card != null && card.state() != CardState.INSTALLED) {
+            Toast.show(this, "Thẻ đang cắm đã phát hành. Hãy rút thẻ và cắm một thẻ trắng.");
+        }
     }
 
     @Override
     protected void cardChanged(boolean newCard) {
         boolean blank = card != null && card.state() == CardState.INSTALLED;
         boolean usable = card != null && !blank && card.state() != CardState.REVOKED;
+        views.show(view, card == null ? NONE : blank ? BLANK : usable ? ISSUED : REVOKED);
         issue.setEnabled(blank);
         reissue.setEnabled(blank);
-        boolean resumable = usable && (card.state() == CardState.PERSONALIZED || hasDraft());
-        resume.setEnabled(usable);
-        draft.setText(resumable ? "Thẻ này phát hành chưa xong" : " ");
-        draft.setForeground(UiTheme.WARNING);
         for (JButton b : new JButton[] {applyStatus, renew, changeCategory, resetPin, restore, revoke}) {
             b.setEnabled(usable);
         }
+        boolean resumable = usable && (card.state() == CardState.PERSONALIZED || hasDraft());
+        draftBanner.setVisible(resumable);
+        resume.setEnabled(resumable);
         boolean wrongPins = usable && card.pinTriesRemaining() < CardConstants.PIN_TRY_LIMIT;
+        resetTries.setVisible(wrongPins);
         resetTries.setEnabled(wrongPins);
-        idMeaning.setText(card == null || blank ? " "
+        idMeaning.setText(card == null || blank ? (blank ? "Thẻ trắng, sẵn sàng phát hành" : " ")
                 : CardIds.describe(card.cardId()).orElse("Mã thẻ theo định dạng cũ (trước khi tự sinh)"));
         pinTries.setText(!usable ? " " : card.pinTriesRemaining() == 0
                 ? "PIN bị khóa: đã nhập sai " + CardConstants.PIN_TRY_LIMIT + " lần"
-                : "PIN: còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần thử");
+                : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN");
         pinTries.setForeground(wrongPins ? UiTheme.WARNING : UiTheme.TEXT_MUTED);
         if (card == null) {
             visual.clearCard();
@@ -190,12 +347,15 @@ public final class AdminCardPanel extends CardPanel {
     }
 
     private void act(Function<BusCardClient, String> work) {
-        withCard(work, message -> Dialogs.info(this, message));
+        withCard(work, message -> Toast.show(this, message));
     }
 
     private void showIssued(IssueResult r) {
-        pin.setText("");
-        newPin.setText("");
+        for (JPasswordField f : new JPasswordField[] {pin, pinAgain, newPin, newPinAgain}) {
+            f.setText("");
+        }
+        reason.setText("");
+        waiting.setText(" ");
         loadPassengers();
         Dialogs.info(this, "Thẻ " + r.card().cardId() + " đã sẵn sàng.\n"
                 + CardIds.describe(r.card().cardId()).map(d -> d + "\n").orElse("")
@@ -206,7 +366,16 @@ public final class AdminCardPanel extends CardPanel {
     private void runIssue(Function<BusCardClient, IssueResult> work) {
         Async.card(this, () -> callCard(work), this::showIssued, t -> Dialogs.error(this, Errors.describe(t)
                 + (card != null && card.state() != CardState.INSTALLED
-                        ? "\nThẻ giữ nguyên các bước đã làm. Bấm 'Tiếp tục phát hành dở dang' để làm tiếp." : "")));
+                        ? "\nThẻ giữ nguyên các bước đã làm. Bấm 'Tiếp tục phát hành' để làm tiếp." : "")));
+    }
+
+    /** PIN hợp lệ và hai lần nhập khớp nhau. */
+    private static String confirmedPin(JPasswordField first, JPasswordField again) {
+        String code = Inputs.pin(new String(first.getPassword()));
+        if (!code.equals(new String(again.getPassword()))) {
+            throw new ServiceException("Hai lần nhập PIN không khớp");
+        }
+        return code;
     }
 
     private void onIssue() {
@@ -217,10 +386,10 @@ public final class AdminCardPanel extends CardPanel {
                 return;
             }
             LocalDate expiry = LocalDate.now().plusYears(Inputs.years(years.getText()));
-            String code = Inputs.pin(new String(pin.getPassword()));
+            String code = confirmedPin(pin, pinAgain);
             if (p.cardIssued() && !Dialogs.confirm(this, p.fullName() + " đã được cấp thẻ " + p.cardId() + " ("
-                    + Labels.code(p.cardStatus()) + ").\nThẻ mất hoặc hỏng thì nên dùng 'Cấp lại' để chuyển số dư."
-                    + "\nVẫn phát hành thêm một thẻ mới?")) {
+                    + Labels.code(p.cardStatus()) + ").\nThẻ mất hoặc hỏng thì nên dùng 'Thay thẻ mất hoặc hỏng' "
+                    + "để chuyển số dư.\nVẫn phát hành thêm một thẻ mới?")) {
                 return;
             }
             runIssue(c -> app.admin.issue(c, null, expiry, p.id(), code));
@@ -234,7 +403,7 @@ public final class AdminCardPanel extends CardPanel {
             String old = Inputs.cardId(oldCardId.getText());
             String why = Inputs.reason(reason.getText());
             LocalDate expiry = LocalDate.now().plusYears(Inputs.years(newYears.getText()));
-            String code = Inputs.pin(new String(newPin.getPassword()));
+            String code = confirmedPin(newPin, newPinAgain);
             if (Dialogs.confirm(this, "Thẻ cũ " + old + " sẽ bị vô hiệu vĩnh viễn. Cấp lại sang thẻ mới "
                     + "(mã tự sinh)?")) {
                 runIssue(c -> app.admin.reissue(c, old, null, expiry, why, code, LocalDateTime.now()));

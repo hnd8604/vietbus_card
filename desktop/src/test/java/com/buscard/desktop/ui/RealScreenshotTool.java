@@ -52,16 +52,16 @@ public final class RealScreenshotTool {
             String[] cards = seed(app);
 
             MainPanel admin = login(app, "admin", Role.ADMIN);
-            String[] names = {"02-quan-tri-the", "03-hanh-khach", "04-danh-sach-den", "05-bao-cao", "06-chuyen-di",
-                "07-nhat-ky", "08-canh-bao-gian-lan", "09-tuyen-va-gia"};
+            String[][] screens = {{"02-tong-quan", "Tổng quan"}, {"03-hanh-khach", "Hành khách và thẻ"},
+                {"04-the-dang-cam", "Thẻ đang cắm"}, {"05-an-ninh", "An ninh"}, {"06-bao-cao", "Báo cáo"},
+                {"07-chuyen-di", "Chuyến đi"}, {"08-nhat-ky", "Nhật ký hệ thống"}, {"09-tuyen-va-gia", "Tuyến và giá"}};
             app.slots.insertSavedSimulatedCard("blank");
-            for (int i = 0; i < names.length; i++) {
-                int index = i;
-                onEdt(() -> admin.tabs().setSelectedIndex(index));
-                shot(names[i]);
-                if (i == 1) {
-                    onEdt(() -> selectInnerTab((JComponent) admin.tabs().getSelectedComponent(), 1));
-                    shot("03b-the-da-phat-hanh");
+            for (String[] s : screens) {
+                onEdt(() -> admin.showScreen(s[1]));
+                shot(s[0]);
+                if (s[1].equals("Hành khách và thẻ")) {
+                    clickTab(admin.screen(s[1]), "Thẻ");
+                    shot("03b-danh-sach-the");
                 }
             }
 
@@ -99,7 +99,7 @@ public final class RealScreenshotTool {
             insert(app, cards[3]);
             onEdt(() -> terminal.terminal().tap(true));
             shot("17-the-bao-mat");
-            onEdt(() -> terminal.tabs().setSelectedIndex(1));
+            onEdt(() -> terminal.showScreen("Hàng đợi và APDU"));
             shot("18-hang-doi-va-apdu");
 
             onEdt(() -> install(new LoginPanel(app, " ", l -> { }, () -> { })));
@@ -215,6 +215,23 @@ public final class RealScreenshotTool {
         app.slots.insertSavedSimulatedCard(slot);
         settle();
         return app.slots.getClient();
+    }
+
+    /** Bấm nút chọn danh sách (Hành khách / Thẻ) có chữ {@code text} trong {@code root}. */
+    private static void clickTab(java.awt.Container root, String text) throws Exception {
+        onEdt(() -> click(root, text));
+    }
+
+    private static void click(java.awt.Container root, String text) {
+        for (java.awt.Component c : root.getComponents()) {
+            if (c instanceof javax.swing.JToggleButton b && text.equals(b.getText())) {
+                b.doClick();
+                return;
+            }
+            if (c instanceof java.awt.Container k) {
+                click(k, text);
+            }
+        }
     }
 
     private static void selectInnerTab(JComponent root, int index) {

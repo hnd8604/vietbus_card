@@ -115,6 +115,13 @@ final class DataTable<T> extends JPanel {
         status.setText(text);
     }
 
+    /** Chọn dòng {@code index} như khi người dùng bấm vào nó. */
+    void select(int index) {
+        if (index >= 0 && index < rows.size()) {
+            table.setRowSelectionInterval(index, index);
+        }
+    }
+
     T selected() {
         int i = table.getSelectedRow();
         return i < 0 || i >= rows.size() ? null : rows.get(i);

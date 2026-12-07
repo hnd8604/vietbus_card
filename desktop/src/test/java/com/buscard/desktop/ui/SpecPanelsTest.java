@@ -27,7 +27,6 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
@@ -37,8 +36,8 @@ import org.junit.jupiter.api.Test;
  */
 class SpecPanelsTest extends SpecSupport {
 
-    private static final Set<String> ADMIN_ONLY = Set.of("Quản trị thẻ", "Hành khách và thẻ", "Danh sách đen",
-            "Báo cáo", "Chuyến đi", "Nhật ký hệ thống", "Cảnh báo gian lận", "Tuyến và giá");
+    private static final Set<String> ADMIN_ONLY = Set.of("Tổng quan", "Hành khách và thẻ", "Thẻ đang cắm", "An ninh",
+            "Báo cáo", "Chuyến đi", "Nhật ký hệ thống", "Tuyến và giá");
 
     private static void edt(Runnable r) {
         CountDownLatch done = new CountDownLatch(1);
@@ -78,12 +77,8 @@ class SpecPanelsTest extends SpecSupport {
         return onEdt(() -> new MainPanel(app, role, false, () -> { }, () -> { }));
     }
 
-    private static List<String> titles(JTabbedPane tabs) {
-        List<String> t = new ArrayList<>();
-        for (int i = 0; i < tabs.getTabCount(); i++) {
-            t.add(tabs.getTitleAt(i));
-        }
-        return t;
+    private static List<String> titles(MainPanel main) {
+        return main.screenTitles();
     }
 
     private static List<AbstractButton> buttons(Container root, String text) {
@@ -109,23 +104,36 @@ class SpecPanelsTest extends SpecSupport {
         return onEdt(() -> button(root, text).isEnabled());
     }
 
+    /** Người vận hành bấm được: nút bật và nó cùng mọi khung chứa nó trong {@code root} đều đang hiện. */
+    private static boolean usable(Container root, String text) {
+        return onEdt(() -> {
+            AbstractButton b = button(root, text);
+            for (Component c = b; c != null && c != root; c = c.getParent()) {
+                if (!c.isVisible()) {
+                    return false;
+                }
+            }
+            return b.isEnabled();
+        });
+    }
+
     // ------------------------------------------------------------------ tab theo vai trò
 
     @Test
     void eachRoleSeesOnlyItsScreens() {
         MainPanel a = main(Role.ADMIN);
-        List<String> admin = onEdt(() -> titles(a.tabs()));
+        List<String> admin = onEdt(() -> titles(a));
         assertTrue(admin.containsAll(ADMIN_ONLY), admin.toString());
         assertTrue(admin.contains("Máy bán vé") && admin.contains("Máy quẹt trên xe"), admin.toString());
 
         MainPanel k = main(Role.KIOSK);
-        List<String> kiosk = onEdt(() -> titles(k.tabs()));
+        List<String> kiosk = onEdt(() -> titles(k));
         assertTrue(kiosk.contains("Máy bán vé"));
         assertFalse(kiosk.contains("Máy quẹt trên xe"), kiosk.toString());
         assertTrue(kiosk.stream().noneMatch(ADMIN_ONLY::contains), kiosk.toString());
 
         MainPanel t0 = main(Role.TERMINAL);
-        List<String> terminal = onEdt(() -> titles(t0.tabs()));
+        List<String> terminal = onEdt(() -> titles(t0));
         assertTrue(terminal.contains("Máy quẹt trên xe"));
         assertFalse(terminal.contains("Máy bán vé"), terminal.toString());
         assertTrue(terminal.stream().noneMatch(ADMIN_ONLY::contains), terminal.toString());
@@ -138,9 +146,9 @@ class SpecPanelsTest extends SpecSupport {
     @Test
     void accountScreensFollowTheRole() throws Exception {
         MainPanel a = main(Role.ADMIN);
-        assertTrue(onEdt(() -> titles(a.tabs())).contains("Tài khoản"));
+        assertTrue(onEdt(() -> titles(a)).contains("Tài khoản"));
         MainPanel k = main(Role.KIOSK);
-        assertFalse(onEdt(() -> titles(k.tabs())).contains("Tài khoản"));
+        assertFalse(onEdt(() -> titles(k)).contains("Tài khoản"));
         assertFalse(enabled(k.kiosk(), "Tạo tài khoản"), "chưa có thẻ, chưa nhập PIN");
         assertFalse(enabled(k.kiosk(), "Đặt lại mật khẩu"));
 
@@ -150,10 +158,11 @@ class SpecPanelsTest extends SpecSupport {
         server.accounts.put("hk.cong", account);
         app.backend.login("hk.cong", "HanhKhach#1");
         MainPanel p = main(Role.PASSENGER);
-        assertEquals(List.of("Thẻ của tôi"), onEdt(() -> titles(p.tabs())));
+        assertEquals(List.of("Thẻ của tôi"), onEdt(() -> titles(p)));
         assertNull(p.kiosk());
         assertNull(p.terminal());
         assertTrue(onEdt(() -> buttons(p, "Đổi mật khẩu").size() == 1));
+        assertNull(onEdt(() -> first(p, CardSlotPanel.class)), "hành khách không dùng đầu đọc thẻ");
         for (int i = 0; i < 100 && Async.isBusy(); i++) {
             Thread.sleep(20);
         }
@@ -297,12 +306,12 @@ class SpecPanelsTest extends SpecSupport {
     @Test
     void adminResetsWrongPinTriesOnlyWhenThereAreSome() {
         MainPanel m = main(Role.ADMIN);
-        Container admin = onEdt(() -> (Container) m.tabs().getComponentAt(0));
-        String reset = "Mở khóa PIN (đặt lại số lần nhập sai)";
+        Container admin = onEdt(() -> m.screen("Thẻ đang cắm"));
+        String reset = "Mở khóa PIN";
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
         app.slots.refreshCardInfo();
         settle();
-        assertFalse(enabled(admin, reset), "chưa nhập sai lần nào");
+        assertFalse(usable(admin, reset), "chưa nhập sai lần nào");
         for (int i = 0; i < 5; i++) {
             try {
                 app.kiosk.verifyPin(card, "0000");
@@ -312,33 +321,70 @@ class SpecPanelsTest extends SpecSupport {
         }
         app.slots.refreshCardInfo();
         settle();
-        assertTrue(enabled(admin, reset), "thẻ bị khóa vì nhập sai PIN");
+        assertTrue(usable(admin, reset), "thẻ bị khóa vì nhập sai PIN");
     }
 
     @Test
     void adminIssueButtonsOnlyForABlankCardAndMaintenanceOnlyForAnIssuedOne() {
         MainPanel m = main(Role.ADMIN);
-        Container admin = onEdt(() -> (Container) m.tabs().getComponentAt(0));
+        Container admin = onEdt(() -> m.screen("Thẻ đang cắm"));
+        String issue = "Phát hành và kích hoạt";
+        String reissue = "Cấp lại thẻ";
         blank("blank");
         settle();
-        assertTrue(enabled(admin, "Phát hành và kích hoạt"));
-        assertTrue(enabled(admin, "Cấp lại, chuyển số dư và vé tháng"));
-        assertFalse(enabled(admin, "Thu hồi thẻ vĩnh viễn"));
-        assertFalse(enabled(admin, "Đặt lại PIN, ghi lại hồ sơ"));
+        assertTrue(usable(admin, issue));
+        assertFalse(usable(admin, "Thu hồi thẻ vĩnh viễn"));
+        assertFalse(usable(admin, "Đặt lại PIN"));
+        edt(() -> button(admin, "Thay thẻ mất hoặc hỏng").doClick());
+        assertTrue(usable(admin, reissue), "thẻ trắng cấp lại được cho thẻ mất");
+        edt(() -> button(admin, "Thẻ mới cho hành khách").doClick());
+        assertTrue(usable(admin, issue));
         issued("BC01", Category.NORMAL, 0);
         app.slots.refreshCardInfo(); // những gì mọi thao tác panel làm sau lời gọi service
         settle();
-        assertFalse(enabled(admin, "Phát hành và kích hoạt"), "an issued card cannot be issued again");
-        assertFalse(enabled(admin, "Cấp lại, chuyển số dư và vé tháng"));
-        assertTrue(enabled(admin, "Thu hồi thẻ vĩnh viễn"));
+        assertFalse(usable(admin, issue), "an issued card cannot be issued again");
+        assertFalse(usable(admin, reissue));
+        edt(() -> button(admin, "Thay thẻ mất hoặc hỏng").doClick());
+        assertFalse(usable(admin, reissue), "an issued card cannot become a replacement");
+        assertTrue(usable(admin, "Thu hồi thẻ vĩnh viễn"));
         app.admin.revoke("BC01", "thu hồi");
         app.admin.applyStatusToChip(app.slots.getClient());
         app.slots.refreshCardInfo();
         settle();
-        for (String b : new String[] {"Thu hồi thẻ vĩnh viễn", "Gia hạn thẻ", "Đặt lại PIN, ghi lại hồ sơ",
-            "Áp trạng thái Backend lên chip", "Phát hành và kích hoạt"}) {
-            assertFalse(enabled(admin, b), "revoked chip: " + b);
+        for (String b : new String[] {"Thu hồi thẻ vĩnh viễn", "Gia hạn thẻ", "Đặt lại PIN",
+            "Áp trạng thái Backend lên chip", issue, reissue}) {
+            assertFalse(usable(admin, b), "revoked chip: " + b);
         }
+    }
+
+    /** Thanh khe thẻ chỉ ở màn hình làm việc với thẻ; Admin mở app vào Tổng quan, không phải màn hình cần thẻ. */
+    @Test
+    void cardSlotBarOnlyOnScreensThatUseTheCard() {
+        MainPanel m = main(Role.ADMIN);
+        assertEquals("Tổng quan", onEdt(m::current));
+        CardSlotPanel bar = onEdt(() -> first(m, CardSlotPanel.class));
+        assertNotNull(bar);
+        for (String name : onEdt(m::screenTitles)) {
+            edt(() -> m.showScreen(name));
+            boolean needsCard = Set.of("Thẻ đang cắm", "Máy bán vé", "Máy quẹt trên xe", "Hàng đợi và APDU")
+                    .contains(name);
+            assertEquals(needsCard, onEdt(bar::isVisible), name);
+        }
+    }
+
+    private static <T> T first(Container root, Class<T> type) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)) {
+                return type.cast(c);
+            }
+            if (c instanceof Container k) {
+                T found = first(k, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ không bao giờ chặn EDT vì backend
@@ -368,12 +414,9 @@ class SpecPanelsTest extends SpecSupport {
             proxy.hang();
             try {
                 MainPanel m = main(Role.ADMIN);
-                JTabbedPane tabs = m.tabs();
-                int count = onEdt(tabs::getTabCount);
-                for (int i = 0; i < count; i++) {
-                    int index = i;
-                    edt(() -> tabs.setSelectedIndex(index));
-                    Container tab = onEdt(() -> (Container) tabs.getComponentAt(index));
+                for (String name : onEdt(m::screenTitles)) {
+                    edt(() -> m.showScreen(name));
+                    Container tab = onEdt(() -> m.screen(name));
                     for (String text : new String[] {"Tìm", "Xem", "Làm mới", "Xem báo cáo", "Đồng bộ ngay"}) {
                         for (AbstractButton b : onEdt(() -> buttons(tab, text))) {
                             if (b instanceof JButton) {

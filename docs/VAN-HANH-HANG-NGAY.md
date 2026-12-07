@@ -12,7 +12,7 @@ Hệ thống hoạt động giống sự kết hợp giữa **thẻ chip trả t
 |---|---|---|
 | **Hành khách** | *(Tương tác qua quầy & máy quẹt)* | Cầm thẻ chip để nạp tiền, mua vé tháng và quẹt lên/xuống xe |
 | **Người bán vé (`KIOSK`)** | **Máy bán vé** | Kiểm tra số dư, nạp tiền, bán/gia hạn vé tháng, hỗ trợ hồ sơ & PIN |
-| **Admin (`ADMIN`)** | **Quản trị thẻ**, **Báo cáo**, **Tuyến và giá**, ... | Phát hành/khóa/cấp lại thẻ, cấu hình tuyến giá, đối soát & xử lý gian lận |
+| **Admin (`ADMIN`)** | **Tổng quan**, **Hành khách và thẻ**, **Thẻ đang cắm**, **An ninh**, **Báo cáo**, **Tuyến và giá**, ... | Phát hành/khóa/cấp lại thẻ, cấu hình tuyến giá, đối soát & xử lý gian lận |
 
 ---
 
@@ -54,13 +54,13 @@ Làm việc tại bến xe hoặc điểm bán vé trên màn hình **Máy bán 
 ## 3. Admin (Quản trị viên hệ thống)
 
 Quản lý toàn bộ vòng đời thẻ, cấu hình tuyến và đối soát dữ liệu:
-- **Phát hành & xử lý sự cố thẻ (`Quản trị thẻ`, `Hành khách và thẻ`):**
+- **Phát hành & xử lý sự cố thẻ (`Hành khách và thẻ`, `Thẻ đang cắm`):**
   - Tạo hồ sơ hành khách và phát hành thẻ mới từ thẻ trắng.
   - **Đặt lại PIN:** Khi khách nhập sai PIN quá 5 lần khiến thẻ bị khóa, Admin mở khóa, đặt PIN mới và ghi lại hồ sơ lên thẻ.
   - **Khóa thẻ / Cấp lại thẻ:** Khi khách báo mất hoặc nghi lộ/sao chép thẻ, Admin khóa thẻ cũ (đưa vào **Danh sách đen**) và cấp lại thẻ mới (chuyển số dư và vé tháng còn hạn sang thẻ mới).
 - **Cấu hình tuyến & giá vé (`Tuyến và giá`):** Thêm/sửa tuyến xe, thứ tự trạm, giá vé lượt (đồng giá hoặc theo chặng) và giá vé tháng.
-- **Giám sát, báo cáo & đồng bộ (`Báo cáo`, `Chuyến đi`, `Cảnh báo gian lận`, `Hàng đợi và APDU`):**
+- **Giám sát, báo cáo & đồng bộ (`Tổng quan`, `Báo cáo`, `Chuyến đi`, `An ninh`, `Hàng đợi và APDU`):**
   - Xem báo cáo lượt khách và doanh thu theo ngày/tuyến.
   - Theo dõi cảnh báo gian lận (phát hiện thẻ sao chép qua chữ ký số và bộ đếm giao dịch).
-  - Theo dõi đồng bộ ngoại tuyến: khi máy quẹt mất mạng, giao dịch được lưu vào hàng đợi cục bộ; khi có mạng trở lại, hệ thống tự đồng bộ hoặc người dùng bấm nút **Đồng bộ ngay** ở thanh trạng thái để đẩy giao dịch lên Backend và làm mới dữ liệu.
+  - Theo dõi đồng bộ ngoại tuyến: khi máy quẹt mất mạng, giao dịch được lưu vào hàng đợi cục bộ; khi có mạng trở lại, hệ thống tự đồng bộ hoặc người dùng bấm nút **Đồng bộ ngay** ở đáy thanh bên để đẩy giao dịch lên Backend và làm mới dữ liệu.
 

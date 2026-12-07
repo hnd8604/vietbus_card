@@ -54,14 +54,18 @@ public final class AccountPanel extends JPanel {
             roleFilter.addItem(new Option<>(r, r.label));
         }
         JPanel body = new JPanel(new BorderLayout(0, 8));
-        body.add(UiTheme.row(new JLabel("Từ khóa:"), query, new JLabel("Vai trò:"), roleFilter,
-                UiTheme.primary("Xem", table::firstPage), UiTheme.button("Thêm tài khoản", this::onCreate),
-                UiTheme.button("Sửa", this::onEdit), UiTheme.button("Khóa / mở khóa", this::onToggle),
-                UiTheme.danger("Đặt lại mật khẩu", this::onReset)), BorderLayout.NORTH);
+        body.add(UiTheme.toolbar(UiTheme.primary("Thêm tài khoản", this::onCreate), new JLabel("Từ khóa:"), query,
+                new JLabel("Vai trò:"), roleFilter, UiTheme.button("Xem", table::firstPage)), BorderLayout.NORTH);
         body.add(table, BorderLayout.CENTER);
-        body.add(UiTheme.muted("Tài khoản mới và tài khoản vừa đặt lại mật khẩu phải đổi mật khẩu khi đăng nhập. "
+        JPanel south = new JPanel(new BorderLayout(0, 4));
+        south.setOpaque(false);
+        south.add(UiTheme.selectionBar(UiTheme.button("Sửa", this::onEdit),
+                UiTheme.button("Khóa / mở khóa", this::onToggle), UiTheme.danger("Đặt lại mật khẩu", this::onReset)),
+                BorderLayout.NORTH);
+        south.add(UiTheme.muted("Tài khoản mới và tài khoản vừa đặt lại mật khẩu phải đổi mật khẩu khi đăng nhập. "
                 + "Tài khoản hành khách được mở và đặt lại mật khẩu tại máy bán vé bằng thẻ và PIN."),
                 BorderLayout.SOUTH);
+        body.add(south, BorderLayout.SOUTH);
         add(UiTheme.createSectionCard("Tài khoản đăng nhập", body), BorderLayout.CENTER);
         query.addActionListener(e -> table.firstPage());
     }

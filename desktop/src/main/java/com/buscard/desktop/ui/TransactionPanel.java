@@ -49,10 +49,11 @@ public final class TransactionPanel extends JPanel {
         });
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.add(UiTheme.row(anomaliesOnly, new JLabel("Mã thẻ:"), cardId, type, range,
-                UiTheme.primary("Xem", table::firstPage),
-                UiTheme.danger("Đưa thẻ vào danh sách đen", this::onBlock)), BorderLayout.NORTH);
+                UiTheme.primary("Xem", table::firstPage)), BorderLayout.NORTH);
         body.add(table, BorderLayout.CENTER);
-        add(UiTheme.createSectionCard("Cảnh báo gian lận và đối soát giao dịch", body), BorderLayout.CENTER);
+        body.add(UiTheme.selectionBar(UiTheme.danger("Đưa thẻ vào danh sách đen", this::onBlock)),
+                BorderLayout.SOUTH);
+        add(UiTheme.createSectionCard(null, body), BorderLayout.CENTER);
     }
 
     public void load() {
@@ -81,7 +82,7 @@ public final class TransactionPanel extends JPanel {
                 app.backend.addToBlacklist(tx.cardId(), Inputs.reason(reason));
                 app.blacklist.refresh();
                 return null;
-            }, done -> Dialogs.info(this, "Đã đưa thẻ " + tx.cardId() + " vào danh sách đen"));
+            }, done -> Toast.show(this, "Đã đưa thẻ " + tx.cardId() + " vào danh sách đen"));
         }
     }
 }

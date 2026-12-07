@@ -61,7 +61,7 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
 
         cardSelector = new JComboBox<>();
         cardSelector.setFont(UiTheme.font(Font.PLAIN, 12));
-        cardSelector.setPreferredSize(new Dimension(285, 32));
+        cardSelector.setPreferredSize(new Dimension(240, 32));
         refreshCardSelector();
         leftPanel.add(cardSelector);
 
@@ -88,7 +88,7 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
         add(leftPanel, BorderLayout.WEST);
 
         // Các nhãn thông số bên phải
-        JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        JPanel rightPanel = new JPanel(new WrapLayout(FlowLayout.RIGHT, 8, 2));
         rightPanel.setOpaque(false);
 
         lblCardName = new JLabel("Chưa cắm thẻ");

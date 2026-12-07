@@ -6,7 +6,7 @@ Tài liệu mô tả 10 chức năng theo đặc tả trong `CLAUDE.md`: mỗi c
 
 | Vai trò | Màn hình trên Desktop |
 |---|---|
-| **ADMIN** | Quản trị thẻ, Hành khách và thẻ, Danh sách đen, Báo cáo, Chuyến đi, Nhật ký hệ thống, Cảnh báo gian lận, Tuyến và giá (và mọi màn hình khác) |
+| **ADMIN** | Thanh bên chia nhóm: Tổng quan; *Vận hành*: Hành khách và thẻ, Thẻ đang cắm, An ninh (cảnh báo gian lận, danh sách đen); *Dữ liệu*: Báo cáo, Chuyến đi; *Cấu hình*: Tuyến và giá, Tài khoản; *Hệ thống*: Nhật ký hệ thống, Hàng đợi và APDU; *Mô phỏng thiết bị*: Máy bán vé, Máy quẹt trên xe |
 | **KIOSK** (máy bán vé) | Nạp tiền, mua/gia hạn vé tháng, đổi PIN, xem/sửa hồ sơ, lịch sử giao dịch và chuyến đi |
 | **TERMINAL** (máy quẹt trên xe) | Quẹt lên/xuống, nút "Trả bằng số dư" khi vé tháng sai tuyến |
 | Mọi vai trò | Hàng đợi và APDU |
@@ -20,21 +20,21 @@ Tài liệu mô tả 10 chức năng theo đặc tả trong `CLAUDE.md`: mỗi c
 | Thao tác | Nơi thực hiện | Ghi chú |
 |---|---|---|
 | Đăng ký hành khách | *Hành khách và thẻ* | Họ tên, ngày sinh, SĐT, đối tượng, ảnh (JPEG ≤ 8 KB) |
-| Phát hành + kích hoạt | *Quản trị thẻ* (cắm thẻ trắng) | PERSONALIZE (thẻ tự sinh RSA) → đăng ký khóa công khai lên Backend → ACTIVATE (issuer ký) → ghi hồ sơ mã hóa |
-| Tiếp tục phát hành dở | *Quản trị thẻ* | Rút thẻ giữa chừng: phiếu phát hành dở được lưu, bấm tiếp tục |
-| Khóa / mở khóa | *Thẻ đã phát hành* | Có thể không cần cắm thẻ; chip được cập nhật ở lần tiếp xúc sau (SET_STATUS) |
-| Báo mất / hủy báo mất | *Thẻ đã phát hành* | Báo mất tự thêm vào danh sách đen |
-| Thu hồi | *Thẻ đã phát hành* | Không hoàn tác được; tự vào danh sách đen |
+| Phát hành + kích hoạt | *Thẻ đang cắm* (cắm thẻ trắng → *Thẻ mới cho hành khách*), hoặc *Phát hành thẻ...* ở chi tiết hành khách | PERSONALIZE (thẻ tự sinh RSA) → đăng ký khóa công khai lên Backend → ACTIVATE (issuer ký) → ghi hồ sơ mã hóa |
+| Tiếp tục phát hành dở | *Thẻ đang cắm* | Rút thẻ giữa chừng: phiếu phát hành dở được lưu, dải cảnh báo hiện nút *Tiếp tục phát hành* |
+| Khóa / mở khóa | *Hành khách và thẻ* → chọn thẻ | Có thể không cần cắm thẻ; chip được cập nhật ở lần tiếp xúc sau (SET_STATUS) |
+| Báo mất / hủy báo mất | *Hành khách và thẻ* → chọn thẻ | Báo mất tự thêm vào danh sách đen |
+| Thu hồi | *Hành khách và thẻ* → chọn thẻ, hoặc *Thẻ đang cắm* | Không hoàn tác được; tự vào danh sách đen |
 | Cấp lại | *Cấp lại...* | Thẻ cũ thành `REPLACED`, vào danh sách đen; số dư đã đối soát và vé tháng còn hạn chuyển sang thẻ mới bằng lệnh TOP_UP / BUY_PASS có mục đích `TRANSFER` |
-| Gia hạn thẻ, đổi đối tượng | *Quản trị thẻ* | UPDATE_PARAMS do issuer ký |
-| Danh sách đen | *Danh sách đen* | Nguồn: `MANUAL`, `LOST`, `REVOKED`, `REPLACED`, `FRAUD` |
+| Gia hạn thẻ, đổi đối tượng | *Thẻ đang cắm* | UPDATE_PARAMS do issuer ký |
+| Danh sách đen | *An ninh* → *Danh sách đen* | Nguồn: `MANUAL`, `LOST`, `REVOKED`, `REPLACED`, `FRAUD` |
 
 **Trạng thái thẻ** hiển thị (Backend tính): `NOT_ACTIVATED`, `ACTIVE`, `EXPIRED`, `LOCKED`, `LOST`, `REVOKED`, `REPLACED`. Trạng thái trên chip: `INSTALLED → PERSONALIZED → ACTIVE ⇄ LOCKED → REVOKED`.
 
 ## 2. Xác thực thẻ bằng PIN
 
 - PIN 4–8 chữ số, đặt khi phát hành. Đổi PIN ở *Máy bán vé → Đổi mã PIN* (cần PIN cũ).
-- Sai **5 lần** ⇒ chip tự khóa (`LOCKED`, lý do PIN), Backend được báo ngay. Chỉ Admin mở được: *Mở khóa PIN (đặt lại số lần nhập sai)* (lệnh RESET_PIN_TRIES do issuer ký, hành khách dùng tiếp PIN cũ, hồ sơ giữ nguyên) hoặc, khi hành khách quên PIN, *Đặt lại PIN, ghi lại hồ sơ* (lệnh UNBLOCK_PIN). Sau khi gỡ khóa PIN, trạng thái Backend (khóa, báo mất, danh sách đen) được áp lại lên chip.
+- Sai **5 lần** ⇒ chip tự khóa (`LOCKED`, lý do PIN), Backend được báo ngay. Chỉ Admin mở được: *Mở khóa PIN* ở *Thẻ đang cắm* (lệnh RESET_PIN_TRIES do issuer ký, hành khách dùng tiếp PIN cũ, hồ sơ giữ nguyên) hoặc, khi hành khách quên PIN, *Đặt lại PIN* (lệnh UNBLOCK_PIN, ghi lại hồ sơ từ Backend). Sau khi gỡ khóa PIN, trạng thái Backend (khóa, báo mất, danh sách đen) được áp lại lên chip.
 - PIN **chỉ** hỏi ở thao tác nhạy cảm: xem/sửa hồ sơ, nạp tiền, mua vé tháng, xem lịch sử. **Quẹt thẻ lên/xuống xe không hỏi PIN.**
 - PIN được kiểm tra trên chip (`OwnerPIN`); phiên PIN kết thúc khi chọn lại applet, rút thẻ hoặc nhập sai.
 - Phía Backend: máy bán vé chỉ đọc được dữ liệu cá nhân khi có **phiên chủ thẻ**, mở bằng chữ ký `INTERNAL_AUTH P1=01` của thẻ (chỉ ký được khi PIN đã nhập đúng).
@@ -91,7 +91,7 @@ Màn hình luôn hiển thị **số dư còn lại** của thẻ, kể cả khi
 - **Thử thách – ký** mỗi lần quẹt: máy gửi chuỗi ngẫu nhiên, thẻ ký `challenge ‖ cardId ‖ txCounter` (INTERNAL_AUTH). Máy chỉ tin khóa công khai đã đăng ký ở Backend, không tin khóa thẻ tự khai.
 - **Chống sao chép/quay lui:** bộ đếm giao dịch `txCounter` chỉ tăng; thẻ có bộ đếm nhỏ hơn bộ đếm Backend (hoặc máy đã thấy) bị chặn.
 - **Lệnh issuer:** nạp tiền, mua vé, khóa/mở, đổi tham số, mở PIN đều phải có chữ ký của Backend trên thử thách dùng một lần của thẻ.
-- **Giao dịch ký số:** mọi lệnh đổi số dư trả bản ghi 40 byte + chữ ký thẻ. Backend đối soát: chữ ký, bộ đếm liền kề, số dư liền kề, giá vé, phiếu nạp/mua vé, thời gian. Bất thường được gắn cờ (`BALANCE_MISMATCH`, `UNAUTHORIZED_TOP_UP`, `FARE_MISMATCH`, `PASS_NOT_FOUND`...), trường hợp nặng tự đưa thẻ vào danh sách đen `FRAUD`. Xem ở tab *Cảnh báo gian lận*.
+- **Giao dịch ký số:** mọi lệnh đổi số dư trả bản ghi 40 byte + chữ ký thẻ. Backend đối soát: chữ ký, bộ đếm liền kề, số dư liền kề, giá vé, phiếu nạp/mua vé, thời gian. Bất thường được gắn cờ (`BALANCE_MISMATCH`, `UNAUTHORIZED_TOP_UP`, `FARE_MISMATCH`, `PASS_NOT_FOUND`...), trường hợp nặng tự đưa thẻ vào danh sách đen `FRAUD`. Xem ở *An ninh* → *Cảnh báo gian lận*; số giao dịch bất thường 7 ngày gần nhất hiện ở *Tổng quan* và cạnh mục *An ninh* trên thanh bên.
 - Số dư và bộ đếm ở Backend **chỉ** đổi theo bản ghi có chữ ký thẻ.
 
 ## 9. Thống kê và báo cáo
@@ -104,6 +104,6 @@ Màn hình luôn hiển thị **số dư còn lại** của thẻ, kể cả khi
 
 - Ứng dụng Desktop mô phỏng **máy bán vé** và **máy quẹt trên xe**, giao tiếp với thẻ JCardSim qua APDU (`CLA = 0x80`, AID `F04255534341524401`).
 - Có nhiều khe thẻ ảo (Slot 1–3...), trạng thái thẻ được lưu giữa các lần chạy.
-- Tab *Hàng đợi và APDU* hiện từng lệnh APDU (đã che PIN, hồ sơ, ảnh), giao dịch chờ đồng bộ và giao dịch bị từ chối.
+- Màn hình *Hàng đợi và APDU* hiện từng lệnh APDU (đã che PIN, hồ sơ, ảnh), giao dịch chờ đồng bộ và giao dịch bị từ chối.
 - **Ngoại tuyến:** máy quẹt vẫn chạy khi mất Backend, chỉ nhận thẻ máy đó đã từng xác minh online; giao dịch xếp hàng đợi và gửi khi có mạng.
 - Thẻ chỉ lưu thông tin cốt lõi (trạng thái, số dư, vé tháng, chuyến hiện tại, bản ghi cuối, hồ sơ mã hóa); lịch sử chi tiết lưu ở Backend.

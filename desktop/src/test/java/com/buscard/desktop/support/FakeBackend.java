@@ -839,6 +839,16 @@ public final class FakeBackend implements AutoCloseable {
         return c;
     }
 
+    /** Như Backend: một phần mã thẻ, hoặc họ tên / số điện thoại của chủ thẻ. */
+    private boolean cardMatches(CardRow c, String q) {
+        if (c.cardId.contains(q)) {
+            return true;
+        }
+        Map<String, Object> owner = c.passengerId == null ? null : passengers.get(c.passengerId);
+        return owner != null && (String.valueOf(owner.get("fullName")).toLowerCase().contains(q.toLowerCase())
+                || String.valueOf(owner.get("phone")).contains(q));
+    }
+
     private Object cards(String role, String method, String[] p, Map<String, String> q, JsonNode in) {
         if (p.length == 2 && p[1].equals("next-id") && method.equals("POST")) {
             require(role, "ADMIN");
@@ -865,7 +875,7 @@ public final class FakeBackend implements AutoCloseable {
             }
             require(role, "ADMIN");
             List<Object> items = cards.values().stream()
-                    .filter(c -> c.cardId.contains(q.getOrDefault("q", "")))
+                    .filter(c -> cardMatches(c, q.getOrDefault("q", "")))
                     .filter(c -> q.getOrDefault("status", status(c)).equals(status(c)))
                     .map(c -> (Object) dto(c, role)).toList();
             return Map.of("items", items, "total", items.size());

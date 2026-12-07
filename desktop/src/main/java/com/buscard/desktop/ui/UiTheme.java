@@ -12,7 +12,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.RenderingHints;
+import javax.swing.Icon;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -99,6 +103,52 @@ public final class UiTheme {
         return p;
     }
 
+    /** Thanh công cụ của danh sách: tìm kiếm và bộ lọc bên trái, nút chính bên phải. */
+    public static JPanel toolbar(Component primaryAction, Component... left) {
+        JPanel p = new JPanel(new BorderLayout(8, 0));
+        p.setOpaque(false);
+        p.add(row(left), BorderLayout.CENTER);
+        if (primaryAction != null) {
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 4));
+            right.setOpaque(false);
+            right.add(primaryAction);
+            p.add(right, BorderLayout.EAST);
+        }
+        return p;
+    }
+
+    /** Hàng thao tác trên dòng đang chọn, đặt dưới bảng. */
+    public static JPanel selectionBar(Component... actions) {
+        Component[] parts = new Component[actions.length + 1];
+        parts[0] = muted("Với dòng đang chọn:");
+        System.arraycopy(actions, 0, parts, 1, actions.length);
+        return row(parts);
+    }
+
+    /** Chấm tròn màu, dùng thay ký tự "●" vì không phải phông nào cũng có. */
+    public static Icon dot(Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(color);
+                g2.fillOval(x + 1, y + 1, 8, 8);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return 10;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return 10;
+            }
+        };
+    }
+
     /** Lưới nhãn/ô nhập trong suốt, mỗi dòng một cặp. */
     public static JPanel form(Object... labelsAndFields) {
         JPanel p = new JPanel(new GridBagLayout());
@@ -179,6 +229,99 @@ public final class UiTheme {
         body.setOpaque(false);
         card.add(body, BorderLayout.CENTER);
         return card;
+    }
+
+    /** Sắc thái của nhãn trạng thái. */
+    public enum Tone {
+        OK, WARN, BAD, NEUTRAL
+    }
+
+    /** Sắc thái theo mã trạng thái thẻ của Backend (ACTIVE, LOCKED...). */
+    public static Tone toneOf(String cardStatus) {
+        if (cardStatus == null) {
+            return Tone.NEUTRAL;
+        }
+        return switch (cardStatus) {
+            case "ACTIVE" -> Tone.OK;
+            case "LOCKED", "LOST", "REVOKED", "REPLACED" -> Tone.BAD;
+            case "EXPIRED", "NOT_ACTIVATED" -> Tone.WARN;
+            default -> Tone.NEUTRAL;
+        };
+    }
+
+    /** Nhãn trạng thái bo tròn; đổi chữ và màu bằng {@link #paintChip}. */
+    public static JLabel chip() {
+        JLabel l = new JLabel(" ");
+        l.setOpaque(true);
+        l.setFont(font(Font.BOLD, 11));
+        l.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
+        l.putClientProperty(FlatClientProperties.STYLE, "arc: 999");
+        return l;
+    }
+
+    public static void paintChip(JLabel chip, String text, Tone tone) {
+        chip.setText(text);
+        switch (tone) {
+            case OK -> {
+                chip.setBackground(SUCCESS_BG);
+                chip.setForeground(SUCCESS);
+            }
+            case WARN -> {
+                chip.setBackground(WARNING_BG);
+                chip.setForeground(WARNING);
+            }
+            case BAD -> {
+                chip.setBackground(DANGER_BG);
+                chip.setForeground(DANGER);
+            }
+            default -> {
+                chip.setBackground(BG_CANVAS);
+                chip.setForeground(TEXT_MUTED);
+            }
+        }
+    }
+
+    /** Tiêu đề lớn của một khối chi tiết. */
+    public static JLabel heading(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(font(Font.BOLD, 17));
+        l.setForeground(TEXT_PRIMARY);
+        return l;
+    }
+
+    /** Dải thông báo màu (cảnh báo, lỗi) chiếm hết chiều ngang; {@code actions} nằm bên phải. */
+    public static JPanel banner(JLabel text, Tone tone, Component... actions) {
+        JPanel p = new JPanel(new BorderLayout(12, 0));
+        Color bg = tone == Tone.BAD ? DANGER_BG : tone == Tone.OK ? SUCCESS_BG : WARNING_BG;
+        Color fg = tone == Tone.BAD ? DANGER : tone == Tone.OK ? SUCCESS : WARNING;
+        p.setBackground(bg);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(fg.brighter(), 1, true),
+                BorderFactory.createEmptyBorder(8, 14, 8, 10)));
+        p.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
+        text.setForeground(fg.darker());
+        text.setFont(font(Font.BOLD, 13));
+        p.add(text, BorderLayout.CENTER);
+        if (actions.length > 0) {
+            p.add(row(actions), BorderLayout.EAST);
+        }
+        return p;
+    }
+
+    /** Khung trống có lời hướng dẫn, đặt giữa vùng nội dung. */
+    public static JPanel emptyState(String title, JLabel hint) {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
+        JPanel box = new JPanel(new BorderLayout(0, 8));
+        box.setOpaque(false);
+        JLabel t = new JLabel(title, JLabel.CENTER);
+        t.setFont(font(Font.BOLD, 16));
+        t.setForeground(TEXT_PRIMARY);
+        box.add(t, BorderLayout.NORTH);
+        hint.setHorizontalAlignment(JLabel.CENTER);
+        hint.setForeground(TEXT_MUTED);
+        box.add(hint, BorderLayout.CENTER);
+        p.add(box);
+        return p;
     }
 
     public static void stylePrimaryButton(JButton btn) {

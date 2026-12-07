@@ -71,7 +71,7 @@ scripts/db.sh reset     # sao lưu rồi làm trống database (tắt Backend tr
 
 **Khóa chủ `BUSCARD_MASTER_KEY`** (base64 của 32 byte) mã hóa AES-256-GCM khóa riêng của nhà phát hành trong CSDL. Không đặt biến này thì Backend tạo và dùng tệp `./data/master.key`. Mất khóa chủ thì không giải mã được khóa issuer: mọi thẻ đã phát hành không nhận được lệnh issuer nữa. Hãy sao lưu nó tách khỏi CSDL.
 
-**Tài khoản dev** `admin`, `kiosk`, `terminal` được tạo khi CSDL còn trống, mật khẩu lấy từ `BUSCARD_ADMIN_PASSWORD`, `BUSCARD_KIOSK_PASSWORD`, `BUSCARD_TERMINAL_PASSWORD`; không đặt thì là `admin123`, `kiosk123`, `terminal123` và Backend ghi cảnh báo. Mật khẩu mặc định chỉ dùng để demo: đặt biến môi trường trước lần chạy đầu tiên. Đăng nhập sai 5 lần liên tiếp khóa tài khoản đó 5 phút. Phiên đăng nhập có hạn 12 giờ. Admin tạo thêm tài khoản nhân viên ở tab **Tài khoản** (người dùng mới phải đổi mật khẩu lần đầu); hành khách tự mở tài khoản tại máy bán vé sau khi nhập PIN thẻ, rồi đăng nhập để xem thẻ và tự báo mất.
+**Tài khoản dev** `admin`, `kiosk`, `terminal` được tạo khi CSDL còn trống, mật khẩu lấy từ `BUSCARD_ADMIN_PASSWORD`, `BUSCARD_KIOSK_PASSWORD`, `BUSCARD_TERMINAL_PASSWORD`; không đặt thì là `admin123`, `kiosk123`, `terminal123` và Backend ghi cảnh báo. Mật khẩu mặc định chỉ dùng để demo: đặt biến môi trường trước lần chạy đầu tiên. Đăng nhập sai 5 lần liên tiếp khóa tài khoản đó 5 phút. Phiên đăng nhập có hạn 12 giờ. Admin tạo thêm tài khoản nhân viên ở màn hình **Tài khoản** (người dùng mới phải đổi mật khẩu lần đầu); hành khách tự mở tài khoản tại máy bán vé sau khi nhập PIN thẻ, rồi đăng nhập để xem thẻ và tự báo mất.
 
 ## Desktop
 
@@ -85,7 +85,7 @@ Thẻ ảo do phiên bản applet cũ lưu có thể không đọc được nữ
 
 | Vai trò | Màn hình |
 |---|---|
-| ADMIN (thấy tất cả) | Quản trị thẻ (phát hành, cấp lại, tiếp tục phát hành dở, gia hạn, đổi đối tượng, đặt lại PIN, ghi lại hồ sơ, thu hồi), Hành khách và thẻ (đăng ký, sửa, ảnh; khóa/mở/báo mất/hủy báo mất/thu hồi/gắn hành khách không cần cắm thẻ), Danh sách đen, Báo cáo (biểu đồ lượt khách, doanh thu), Chuyến đi, Nhật ký hệ thống, Cảnh báo gian lận, Tuyến và giá |
+| ADMIN (thấy tất cả) | Tổng quan (số liệu hôm nay, việc cần chú ý, lối tắt), Hành khách và thẻ (danh sách và chi tiết; đăng ký, sửa, ảnh; khóa/mở/báo mất/hủy báo mất/thu hồi/gắn hành khách không cần cắm thẻ, chỉ hiện thao tác hợp lệ), Thẻ đang cắm (phát hành, cấp lại, tiếp tục phát hành dở, gia hạn, đổi đối tượng, mở khóa/đặt lại PIN, ghi lại hồ sơ, thu hồi), An ninh (cảnh báo gian lận, danh sách đen), Báo cáo (biểu đồ lượt khách, doanh thu), Chuyến đi, Tuyến và giá, Tài khoản, Nhật ký hệ thống |
 | KIOSK | Máy bán vé: nạp tiền, mua/gia hạn vé tháng, đổi PIN, xem/sửa hồ sơ, lịch sử giao dịch và chuyến đi |
 | TERMINAL | Máy quẹt trên xe: quẹt lên/xuống, nút "Trả bằng số dư" khi vé tháng sai tuyến |
 | mọi vai trò | Hàng đợi và APDU: giao dịch chờ đồng bộ, giao dịch bị từ chối (gửi lại được), nhật ký APDU đã che PIN và dữ liệu cá nhân |
@@ -120,16 +120,16 @@ Các thẻ `demo-04`..`demo-09` (người cao tuổi, người khuyết tật, v
 
 Chạy Backend, rồi Desktop, đăng nhập `admin`:
 
-1. **Phát hành & quản lý:** tab *Hành khách và thẻ* → thêm hành khách (có ảnh). Cắm *Thẻ ảo Slot 1* (thẻ trắng) → *Quản trị thẻ* → chọn hành khách, mã thẻ, PIN → *Phát hành và kích hoạt*. Trong *Thẻ đã phát hành*: khóa, báo mất (không cần thẻ), thu hồi; *Cấp lại...* chuyển số dư và vé tháng sang thẻ trắng khác.
-2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. Nhập sai 5 lần thì thẻ khóa; mở bằng *Đặt lại PIN, ghi lại hồ sơ* ở *Quản trị thẻ*. Quẹt thẻ không hỏi PIN.
+1. **Phát hành & quản lý:** *Hành khách và thẻ* → *Đăng ký hành khách* (có ảnh) → *Phát hành thẻ...*: app chuyển sang *Thẻ đang cắm* với hành khách điền sẵn. Cắm *Thẻ ảo Slot 1* (thẻ trắng) → nhập PIN hai lần → *Phát hành và kích hoạt*. Chọn một thẻ ở *Hành khách và thẻ* để khóa, báo mất (không cần thẻ), thu hồi; *Cấp lại...* mở *Thay thẻ mất hoặc hỏng*, chuyển số dư và vé tháng sang thẻ trắng khác.
+2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. Nhập sai 5 lần thì thẻ khóa; mở bằng *Mở khóa PIN* (giữ PIN cũ) hoặc *Đặt lại PIN* ở *Thẻ đang cắm*. Quẹt thẻ không hỏi PIN.
 3. **Hồ sơ mã hóa:** *Máy bán vé* → *Hồ sơ hành khách* → *Nhập PIN để xem hồ sơ*, sửa, chọn ảnh, lưu (ghi lên chip và Backend).
 4. **Ví:** *Máy bán vé* → nạp tiền (cần PIN, Backend ký). Số dư dưới 20.000 đ có cảnh báo ở máy bán vé và máy quẹt. *Lịch sử giao dịch* xem sau khi nhập PIN.
 5. **Quẹt thẻ:** *Máy quẹt trên xe*, chọn tuyến 01 (đồng giá, trừ khi lên) hoặc 86 (theo chặng, trừ khi xuống theo số trạm). Học sinh - sinh viên giảm 50 %, người cao tuổi và người khuyết tật miễn phí. Quên quẹt xuống thì lần lên sau bị thu giá tối đa của tuyến cũ.
 6. **Vé tháng:** *Máy bán vé* → chọn một tuyến hoặc liên tuyến; cùng loại và cùng tuyến thì cộng dồn 30 ngày, đổi loại thì tính từ hôm nay và phải xác nhận. Còn hạn thì quẹt không trừ tiền.
 7. **Kiểm tra khi quẹt:** thẻ hết hạn, bị khóa, trong danh sách đen, thiếu tiền hoặc vé tháng sai tuyến đều bị từ chối, màn hình vẫn hiện số dư.
-8. **Chống gian lận:** mỗi lần quẹt, máy gửi thử thách để thẻ ký RSA; thẻ sao chép hoặc ảnh thẻ bị quay lui (bộ đếm nhỏ hơn số máy đã biết) bị chặn. Máy quẹt online khóa luôn chip của thẻ trong danh sách đen. Giao dịch nào cũng có chữ ký thẻ, Backend đối soát và đánh dấu bất thường (tab *Cảnh báo gian lận*).
-9. **Thống kê:** tab *Báo cáo*, *Chuyến đi*, *Nhật ký hệ thống*.
-10. **Giao tiếp APDU:** tab *Hàng đợi và APDU* hiện từng lệnh APDU gửi tới thẻ JCardSim.
+8. **Chống gian lận:** mỗi lần quẹt, máy gửi thử thách để thẻ ký RSA; thẻ sao chép hoặc ảnh thẻ bị quay lui (bộ đếm nhỏ hơn số máy đã biết) bị chặn. Máy quẹt online khóa luôn chip của thẻ trong danh sách đen. Giao dịch nào cũng có chữ ký thẻ, Backend đối soát và đánh dấu bất thường (*An ninh* → *Cảnh báo gian lận*).
+9. **Thống kê:** *Tổng quan*, *Báo cáo*, *Chuyến đi*, *Nhật ký hệ thống*.
+10. **Giao tiếp APDU:** màn hình *Hàng đợi và APDU* hiện từng lệnh APDU gửi tới thẻ JCardSim.
 
 ## Giao thức APDU (CLA = 0x80)
 

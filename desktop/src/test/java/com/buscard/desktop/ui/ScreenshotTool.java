@@ -65,20 +65,35 @@ public final class ScreenshotTool {
 
             MainPanel admin = open(app, Role.ADMIN, "admin");
             BusCardClient blank = insert(app, "slot_4");
-            String[] names = {"02-quan-tri-the", "03-hanh-khach", "04-danh-sach-den", "05-bao-cao", "06-chuyen-di",
-                "07-nhat-ky", "08-canh-bao-gian-lan", "09-tuyen-va-gia"};
-            for (int i = 0; i < names.length; i++) {
-                int index = i;
-                onEdt(() -> admin.tabs().setSelectedIndex(index));
-                shot(names[i]);
-                if (i == 1) {
-                    onEdt(() -> ((JTabbedPane) ((PassengerPanel) admin.tabs().getSelectedComponent())
-                            .getComponent(0)).setSelectedIndex(1));
-                    shot("03b-the-da-phat-hanh");
+            String[][] screens = {{"02-tong-quan", "Tổng quan"}, {"03-hanh-khach", "Hành khách và thẻ"},
+                {"04-the-dang-cam", "Thẻ đang cắm"}, {"05-an-ninh", "An ninh"}, {"06-bao-cao", "Báo cáo"},
+                {"07-chuyen-di", "Chuyến đi"}, {"08-nhat-ky", "Nhật ký hệ thống"}, {"09-tuyen-va-gia", "Tuyến và giá"},
+                {"09b-tai-khoan", "Tài khoản"}};
+            for (String[] s : screens) {
+                onEdt(() -> admin.showScreen(s[1]));
+                shot(s[0]);
+                if (s[1].equals("Hành khách và thẻ")) {
+                    onEdt(() -> firstVisibleTable(admin.screen(s[1])).select(0));
+                    shot("03a-chi-tiet-hanh-khach");
+                    clickTab(admin.screen(s[1]), "Thẻ");
+                    shot("03b-danh-sach-the");
+                    onEdt(() -> firstVisibleTable(admin.screen(s[1])).select(0));
+                    shot("03c-chi-tiet-the");
                 }
-                if (i == 3) {
-                    onEdt(() -> selectInnerTab((JComponent) admin.tabs().getSelectedComponent(), 1));
-                    shot("05b-bao-cao-doanh-thu");
+                if (s[1].equals("Thẻ đang cắm")) {
+                    app.slots.eject();
+                    insert(app, "slot_1");
+                    shot("04b-the-da-phat-hanh");
+                    app.slots.eject();
+                    insert(app, "slot_4");
+                }
+                if (s[1].equals("An ninh")) {
+                    onEdt(() -> selectInnerTab((JComponent) admin.screen(s[1]), 1));
+                    shot("05b-danh-sach-den");
+                }
+                if (s[1].equals("Báo cáo")) {
+                    onEdt(() -> selectInnerTab((JComponent) admin.screen(s[1]), 1));
+                    shot("06b-bao-cao-doanh-thu");
                 }
             }
             if (blank == null) {
@@ -87,7 +102,7 @@ public final class ScreenshotTool {
 
             MainPanel kiosk = open(app, Role.KIOSK, "kiosk");
             BusCardClient card = insert(app, "slot_1");
-            onEdt(() -> kiosk.tabs().setSelectedIndex(0));
+            onEdt(() -> kiosk.showScreen("Máy bán vé"));
             shot("10-may-ban-ve");
             card.verifyPin(PIN);
             app.profiles.reload(card);
@@ -126,7 +141,7 @@ public final class ScreenshotTool {
             onEdt(() -> terminal.terminal().onPayWallet());
             shot("19-tra-bang-so-du");
             server.setDown(true);
-            onEdt(() -> terminal.tabs().setSelectedIndex(1));
+            onEdt(() -> terminal.showScreen("Hàng đợi và APDU"));
             app.sync.runOnce();
             shot("17-hang-doi-va-apdu");
             server.setDown(false);
@@ -210,6 +225,41 @@ public final class ScreenshotTool {
         app.slots.insertSavedSimulatedCard(slot);
         settle();
         return app.slots.getClient();
+    }
+
+    /** Bấm nút chọn danh sách (Hành khách / Thẻ) có chữ {@code text} trong {@code root}. */
+    private static void clickTab(java.awt.Container root, String text) throws Exception {
+        onEdt(() -> click(root, text));
+    }
+
+    private static void click(java.awt.Container root, String text) {
+        for (java.awt.Component c : root.getComponents()) {
+            if (c instanceof javax.swing.JToggleButton b && text.equals(b.getText())) {
+                b.doClick();
+                return;
+            }
+            if (c instanceof java.awt.Container k) {
+                click(k, text);
+            }
+        }
+    }
+
+    private static DataTable<?> firstVisibleTable(java.awt.Container root) {
+        for (java.awt.Component c : root.getComponents()) {
+            if (!c.isVisible()) {
+                continue;
+            }
+            if (c instanceof DataTable<?> t) {
+                return t;
+            }
+            if (c instanceof java.awt.Container k) {
+                DataTable<?> t = firstVisibleTable(k);
+                if (t != null) {
+                    return t;
+                }
+            }
+        }
+        return null;
     }
 
     private static void selectInnerTab(JComponent root, int index) {

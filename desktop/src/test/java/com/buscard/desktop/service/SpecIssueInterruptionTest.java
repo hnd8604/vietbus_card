@@ -118,7 +118,7 @@ class SpecIssueInterruptionTest {
 
     /**
      * Những gì màn hình cho phép: thẻ còn trắng chỉ có thể cấp lại lần nữa với cùng form; nếu không thì
-     * "Tiếp tục phát hành dở dang" (tiếp tục) với PIN. Tối đa bốn lần thử.
+     * "Tiếp tục phát hành" với PIN. Tối đa bốn lần thử.
      */
     private void continueReissue(Stack s) {
         RuntimeException last = null;
