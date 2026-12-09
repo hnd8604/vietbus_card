@@ -82,7 +82,8 @@ public final class PassengerPanel extends JPanel {
             DataTable.text("Đối tượng", 140, p -> p.category().label),
             DataTable.text("Thẻ", 190, PassengerPanel::cardColumn)));
     private final DataTable<Card> cards = new DataTable<>(List.of(
-            DataTable.text("Mã thẻ", 120, Card::cardId), DataTable.text("Hành khách", 160, Card::passengerName),
+            DataTable.text("Mã thẻ", 120, Card::cardId), DataTable.text("Hành khách", 160,
+                    c -> c.passengerName() == null || c.passengerName().isBlank() ? "(chưa gắn)" : c.passengerName()),
             DataTable.text("Trạng thái", 100, PassengerPanel::statusColumn),
             DataTable.number("Số dư", 90, c -> Money.format(c.balance())),
             DataTable.text("Hạn thẻ", 90, Card::cardExpiry)));
@@ -261,7 +262,7 @@ public final class PassengerPanel extends JPanel {
         names.setOpaque(false);
         names.add(pName, BorderLayout.NORTH);
         names.add(UiTheme.row(pCategory), BorderLayout.CENTER);
-        names.add(facts("Mã:", pId, "Ngày sinh:", pDob, "Điện thoại:", pPhone), BorderLayout.SOUTH);
+        names.add(facts("Mã hồ sơ:", pId, "Ngày sinh:", pDob, "Điện thoại:", pPhone), BorderLayout.SOUTH);
         head.add(names, BorderLayout.CENTER);
 
         pCards.setOpaque(false);
@@ -331,7 +332,7 @@ public final class PassengerPanel extends JPanel {
         p.add(formTitle, BorderLayout.NORTH);
         JPanel fields = new JPanel(new BorderLayout(0, 8));
         fields.setOpaque(false);
-        fields.add(UiTheme.form("Họ tên:", fullName, "Ngày sinh:", dob, "Điện thoại:", phone, "Đối tượng:", category),
+        fields.add(UiTheme.form("Họ tên:", fullName, "Ngày sinh (dd/MM/yyyy):", dob, "Điện thoại:", phone, "Đối tượng:", category),
                 BorderLayout.NORTH);
         JPanel photoRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         photoRow.setOpaque(false);
@@ -416,7 +417,7 @@ public final class PassengerPanel extends JPanel {
         pName.setText(p.fullName());
         UiTheme.paintChip(pCategory, p.category().label, UiTheme.Tone.NEUTRAL);
         pId.setText("#" + p.id());
-        pDob.setText(String.valueOf(p.dateOfBirth()));
+        pDob.setText(Inputs.formatDate(p.dateOfBirth()));
         pPhone.setText(p.phone() == null || p.phone().isBlank() ? "-" : p.phone());
         pIssue.setVisible(!p.cardIssued());
         pPhoto.show(null);
@@ -575,7 +576,7 @@ public final class PassengerPanel extends JPanel {
         newPhoto = null;
         formTitle.setText(p == null ? "Đăng ký hành khách" : "Sửa hồ sơ");
         fullName.setText(p == null ? "" : p.fullName());
-        dob.setText(p == null ? "" : String.valueOf(p.dateOfBirth()));
+        dob.setText(p == null ? "" : Inputs.formatDate(p.dateOfBirth()));
         phone.setText(p == null ? "" : p.phone());
         category.setSelectedItem(p == null ? Category.NORMAL : p.category());
         photo.show(null);

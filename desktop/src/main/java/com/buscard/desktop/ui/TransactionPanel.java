@@ -50,6 +50,7 @@ public final class TransactionPanel extends JPanel {
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.add(UiTheme.row(anomaliesOnly, new JLabel("Mã thẻ:"), cardId, type, range,
                 UiTheme.primary("Xem", table::firstPage)), BorderLayout.NORTH);
+        range.whenPicked(table::firstPage);
         body.add(table, BorderLayout.CENTER);
         body.add(UiTheme.selectionBar(UiTheme.danger("Đưa thẻ vào danh sách đen", this::onBlock)),
                 BorderLayout.SOUTH);

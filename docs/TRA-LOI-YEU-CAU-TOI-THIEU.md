@@ -21,7 +21,7 @@ Nhóm làm ứng dụng Desktop bằng **Java Swing + FlatLaf**. Ứng dụng m�
 
 ### Bố cục màn hình
 
-- **Thanh khe thẻ** (trên cùng): chọn khe thẻ ảo, nút *Cắm thẻ*, *Rút thẻ*, *Reset*; góc phải hiện mã thẻ, trạng thái, số dư và **"PIN còn x/5 lần"**.
+- **Thanh khe thẻ** (trên cùng): chọn khe thẻ ảo, nút *Cắm thẻ* / *Rút thẻ*, *Làm trắng...*; góc phải hiện mã thẻ, trạng thái, số dư và **"PIN còn x/5 lần"**.
 - **Thanh menu trái**: các tab theo vai trò đăng nhập.
 - **Hình thẻ** (`SmartCardVisualPanel`): vẽ thẻ VIETBUS PASS với trạng thái, số dư, mã thẻ, dòng "HỒ SƠ ĐANG MÃ HÓA AES".
 - **Thanh trạng thái** (dưới cùng): kết nối Backend, số giao dịch chờ đồng bộ, nút *Đồng bộ ngay*, *Đăng xuất*.

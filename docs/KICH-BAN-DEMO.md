@@ -151,7 +151,7 @@ Tab **Máy bán vé**.
 |---|---|---|---|
 | D-7.1 | Cắm *Slot 1* → *Hồ sơ hành khách* | Chưa nhập PIN thì không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] |
 | D-7.2 | **Nhập PIN để xem hồ sơ** (`123456`) | Hiện hồ sơ Nguyễn Minh Anh và ảnh | [ ] |
-| D-7.3 | Sửa SĐT thành `0912999888` → **Lưu hồ sơ (mã hóa AES trên thẻ)** | "Đã lưu hồ sơ lên thẻ và Backend". Rút, cắm lại: hồ sơ lại bị ẩn, nhập PIN thấy SĐT mới | [ ] |
+| D-7.3 | Sửa SĐT thành `0912999888` → **Lưu thay đổi** | "Đã lưu hồ sơ lên thẻ và Backend". Rút, cắm lại: hồ sơ lại bị ẩn, nhập PIN thấy SĐT mới | [ ] |
 | D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) → **Đổi mã PIN**: `111111` → `222222`, nhập lại `222222` | "Đã đổi mã PIN"; xem hồ sơ bằng `222222` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
 | D-7.5 | Rút, cắm lại *Slot 3*. Xem hồ sơ, nhập sai `000000` **5 lần liên tiếp** | Còn 4, 3, 2, 1 lần; lần thứ 5: "Mã PIN đã bị khóa (sai quá 5 lần)". Nhập đúng `222222` cũng bị từ chối | [ ] |
 | D-7.6 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB26000003: Bị khóa (Backend biết ngay) | [ ] |

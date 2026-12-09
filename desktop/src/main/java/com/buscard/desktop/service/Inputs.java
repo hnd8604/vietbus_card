@@ -5,7 +5,9 @@ import com.buscard.common.CardConstants.Category;
 import com.buscard.common.PassengerProfile;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 /** Kiểm tra những gì người vận hành đã nhập; lỗi là {@link ServiceException} kèm thông báo để hiển thị. */
 public final class Inputs {
@@ -61,12 +63,35 @@ public final class Inputs {
         return id;
     }
 
+    /** Cách viết ngày quen thuộc với người Việt, dùng để hiển thị trong ô nhập. */
+    private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    /** Nhận cả dd/MM/yyyy (cho phép d/M/yyyy) và yyyy-MM-dd. */
     public static LocalDate date(String field, String text) {
+        String t = trim(text);
         try {
-            return LocalDate.parse(trim(text));
+            if (t.contains("/")) {
+                String[] p = t.split("/");
+                if (p.length == 3) {
+                    t = String.format("%s/%s/%s", pad(p[0]), pad(p[1]), p[2]);
+                }
+                return LocalDate.parse(t, VN_DATE);
+            }
+            return LocalDate.parse(t);
         } catch (DateTimeParseException e) {
-            throw new ServiceException(field + " phải đúng định dạng YYYY-MM-DD (ví dụ 2003-05-15)");
+            throw new ServiceException(field + " phải đúng định dạng dd/MM/yyyy (ví dụ 15/05/2003)");
         }
+    }
+
+    private static String pad(String part) {
+        String s = part.trim();
+        return s.length() == 1 ? "0" + s : s;
+    }
+
+    /** Ngày theo dd/MM/yyyy; chuỗi rỗng khi null. */
+    public static String formatDate(LocalDate date) {
+        return date == null ? "" : VN_DATE.format(date);
     }
 
     /** Chuỗi rỗng nghĩa là không có ngày. */

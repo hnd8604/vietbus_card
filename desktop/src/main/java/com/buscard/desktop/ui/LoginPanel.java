@@ -23,6 +23,9 @@ public final class LoginPanel extends JPanel {
     private final JPasswordField password = new JPasswordField(22);
     private final JLabel message = new JLabel(" ");
     private final JButton login = UiTheme.primary("Đăng nhập", this::onSubmit);
+    private final JLabel serverLine = UiTheme.muted(" ");
+    private final JPanel serverRow = new JPanel(new BorderLayout(6, 0));
+    private JPanel serverForm;
 
     /** {@code onOffline} null thì ẩn tùy chọn ngoại tuyến. */
     public LoginPanel(AppContext app, String notice, Consumer<Login> onLogin, Runnable onOffline) {
@@ -52,11 +55,46 @@ public final class LoginPanel extends JPanel {
         }
         JPanel body = new JPanel(new BorderLayout(0, 16));
         body.add(head, BorderLayout.NORTH);
-        body.add(UiTheme.form("Máy chủ:", url, "Tài khoản:", user, "Mật khẩu:", password), BorderLayout.CENTER);
+        // địa chỉ máy chủ hiếm khi phải đổi: chỉ hiện một dòng nhỏ, bấm "Đổi" mới mở ô nhập
+        JPanel serverForm = UiTheme.form("Máy chủ:", url);
+        serverForm.setVisible(false);
+        serverLine.setText("Máy chủ: " + app.backend.getBaseUrl());
+        JButton changeServer = UiTheme.button("Đổi", () -> {
+            serverForm.setVisible(true);
+            serverRow.setVisible(false);
+            url.requestFocusInWindow();
+            revalidate();
+        });
+        changeServer.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
+                com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_BORDERLESS);
+        serverRow.setOpaque(false);
+        serverRow.add(serverLine, BorderLayout.CENTER);
+        serverRow.add(changeServer, BorderLayout.EAST);
+        this.serverForm = serverForm;
+        JPanel fields = new JPanel(new BorderLayout(0, 4));
+        fields.setOpaque(false);
+        fields.add(UiTheme.form("Tài khoản:", user, "Mật khẩu:", password), BorderLayout.NORTH);
+        fields.add(serverRow, BorderLayout.CENTER);
+        fields.add(serverForm, BorderLayout.SOUTH);
+        body.add(fields, BorderLayout.CENTER);
         body.add(buttons, BorderLayout.SOUTH);
         add(UiTheme.createSectionCard(null, body));
         password.addActionListener(e -> onSubmit());
         user.addActionListener(e -> password.requestFocusInWindow());
+        addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override
+            public void ancestorAdded(javax.swing.event.AncestorEvent e) {
+                user.requestFocusInWindow(); // gõ tên đăng nhập ngay khi màn hình hiện
+            }
+
+            @Override
+            public void ancestorRemoved(javax.swing.event.AncestorEvent e) {
+            }
+
+            @Override
+            public void ancestorMoved(javax.swing.event.AncestorEvent e) {
+            }
+        });
     }
 
     /** Phạm vi package cho công cụ chụp màn hình. */
@@ -84,6 +122,11 @@ public final class LoginPanel extends JPanel {
         }, t -> {
             login.setEnabled(true);
             message.setText("<html><body style='width:260px'>" + Errors.describe(t) + "</body></html>");
+            if (!app.backend.isOnline()) { // không tới được máy chủ: có thể địa chỉ sai, mở ô để sửa
+                serverForm.setVisible(true);
+                serverRow.setVisible(false);
+                revalidate();
+            }
         });
     }
 }

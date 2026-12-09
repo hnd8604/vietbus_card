@@ -79,7 +79,7 @@ scripts/db.sh reset     # sao lưu rồi làm trống database (tắt Backend tr
 
 Ứng dụng lưu dữ liệu trong thư mục `cards/` ở gốc repo (đã có trong `.gitignore`): ảnh thẻ ảo `slot_1..3` và các khe khác, hàng đợi giao dịch ngoại tuyến (`pending_tx_queue.json`), danh sách giao dịch bị Backend từ chối (`rejected_tx.json`), bộ đệm tuyến, thẻ, danh sách đen, phiếu phát hành dở. Không xóa tệp hàng đợi khi còn giao dịch chưa đồng bộ.
 
-Thẻ ảo do phiên bản applet cũ lưu có thể không đọc được nữa: ứng dụng báo và đề nghị làm trắng khe (Reset).
+Thẻ ảo do phiên bản applet cũ lưu có thể không đọc được nữa: ứng dụng báo và đề nghị làm trắng khe (nút *Làm trắng...*).
 
 ## Vai trò và màn hình
 

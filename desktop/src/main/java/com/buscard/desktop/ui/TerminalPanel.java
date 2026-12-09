@@ -3,6 +3,7 @@ package com.buscard.desktop.ui;
 import com.buscard.common.BusCardClient;
 import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.RouteMode;
+import com.buscard.common.CardInfo;
 import com.buscard.desktop.AppContext;
 import com.buscard.desktop.net.Api.Login;
 import com.buscard.desktop.net.Api.Role;
@@ -21,18 +22,23 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Function;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 /** Màn hình máy quẹt trên xe. */
 public final class TerminalPanel extends CardPanel {
@@ -50,6 +56,9 @@ public final class TerminalPanel extends CardPanel {
     private final JLabel warning = line(Font.BOLD, 16);
     private final JLabel notes = line(Font.PLAIN, 14);
     private final JButton payWallet = UiTheme.primary("Trả bằng số dư", this::onPayWallet);
+    private final JButton nextStation = UiTheme.button("Trạm kế »", this::nextStation);
+    /** Như máy quẹt thật: chạm thẻ là quẹt, không cần bấm nút. */
+    private final JCheckBox autoTap = new JCheckBox("Tự quẹt khi chạm thẻ", true);
     /** Lần từ chối mà hành khách có thể bỏ qua; null khi không có gì để chọn. */
     private Choice choice;
     private boolean busy;
@@ -61,10 +70,28 @@ public final class TerminalPanel extends CardPanel {
     public TerminalPanel(AppContext app) {
         super(app);
         UiTheme.screen(this);
+        JPanel stationRow = new JPanel(new BorderLayout(8, 0));
+        stationRow.setOpaque(false);
+        stationRow.add(stationBox, BorderLayout.CENTER);
+        stationRow.add(nextStation, BorderLayout.EAST);
+        nextStation.setToolTipText("Chuyển sang trạm tiếp theo trên tuyến (phím F3)");
+        autoTap.setOpaque(false);
+        autoTap.setToolTipText("Bật: cắm thẻ là quẹt ngay. Tuyến theo chặng tự chọn lên hay xuống theo chuyến "
+                + "đang mở trên thẻ");
+        JPanel options = new JPanel(new BorderLayout(12, 0));
+        options.setOpaque(false);
+        options.add(autoTap, BorderLayout.WEST);
+        options.add(UiTheme.muted("Phím tắt: F1 lên xe · F2 xuống xe · F3 trạm kế"), BorderLayout.CENTER);
         add(UiTheme.createSectionCard("Cấu hình máy quẹt", UiTheme.form("Tuyến xe buýt:", routeBox, "Trạm hiện tại:",
-                stationBox, "Giá vé:", mode)), BorderLayout.NORTH);
+                stationRow, "Giá vé:", mode, " ", options)), BorderLayout.NORTH);
         routeBox.addActionListener(e -> onRoute());
-        stationBox.addActionListener(e -> choose(null));
+        stationBox.addActionListener(e -> {
+            choose(null);
+            updateButtons();
+        });
+        key("F1", "tap-in", () -> tap(true));
+        key("F2", "tap-out", () -> tap(false));
+        key("F3", "next-station", this::nextStation);
 
         JPanel buttons = new JPanel(new GridLayout(1, 2, 16, 0));
         buttons.setOpaque(false);
@@ -95,6 +122,40 @@ public final class TerminalPanel extends CardPanel {
         add(center, BorderLayout.CENTER);
         warning.setForeground(UiTheme.WARNING);
         cardChanged(true);
+    }
+
+    /** Phím tắt chỉ có tác dụng khi màn hình máy quẹt đang hiện (Admin có nhiều màn hình cùng lúc). */
+    private void key(String stroke, String name, Runnable action) {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(stroke), name);
+        getActionMap().put(name, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (isShowing()) {
+                    action.run();
+                }
+            }
+        });
+    }
+
+    /** Sang trạm kế tiếp; ở trạm cuối thì giữ nguyên. */
+    void nextStation() {
+        int i = stationBox.getSelectedIndex();
+        if (!busy && i >= 0 && i + 1 < stationBox.getItemCount()) {
+            stationBox.setSelectedIndex(i + 1);
+        }
+    }
+
+    /** Tắt tự quẹt; phạm vi package cho công cụ chụp màn hình và test cần bấm nút quẹt bằng tay. */
+    void setAutoTap(boolean on) {
+        autoTap.setSelected(on);
+    }
+
+    /**
+     * Hướng quẹt khi tự quẹt: tuyến đồng giá luôn là lên xe; tuyến theo chặng là xuống xe nếu thẻ đang có chuyến mở
+     * trên chính tuyến này, ngược lại là lên xe (nếu quên quẹt xuống chuyến trước, lần lên này thu phí như thường).
+     */
+    static boolean autoDirectionIsIn(Route route, CardInfo info) {
+        return route.mode() != RouteMode.DISTANCE || !info.onBoard() || info.tripRoute() != route.routeId();
     }
 
     private static JLabel line(int style, int size) {
@@ -163,7 +224,7 @@ public final class TerminalPanel extends CardPanel {
     void tap(boolean in) {
         Route r = (Route) routeBox.getSelectedItem();
         Station s = (Station) stationBox.getSelectedItem();
-        if (busy || r == null || s == null) {
+        if (busy || card == null || r == null || s == null || !in && r.mode() != RouteMode.DISTANCE) {
             return;
         }
         run(r, s, c -> in ? app.terminal.tapIn(c, r, s, LocalDateTime.now())
@@ -204,8 +265,10 @@ public final class TerminalPanel extends CardPanel {
 
     private void showResult(TapResult r) {
         String balanceText = r.balance() == null ? " " : "Số dư: " + Money.format(r.balance());
-        String warn = r.lowBalance() ? "Số dư thấp (dưới " + Money.format(TerminalService.LOW_BALANCE)
+        // thẻ bị chặn thì nhắc nạp tiền là vô ích
+        String warn = r.lowBalance() && !r.alert() ? "Số dư thấp (dưới " + Money.format(TerminalService.LOW_BALANCE)
                 + "), vui lòng nạp thêm" : " ";
+        screen.setToolTipText(r.message());
         if (!r.accepted()) {
             paint(UiTheme.DANGER_BG, UiTheme.DANGER, r.alert() ? "THẺ BỊ CHẶN" : "TỪ CHỐI", r.message(), balanceText,
                     warn, r.notes());
@@ -215,10 +278,15 @@ public final class TerminalPanel extends CardPanel {
         Color ink = delivered ? UiTheme.SUCCESS : UiTheme.WARNING;
         String what = r.tapIn() ? "LÊN XE THÀNH CÔNG" : "XUỐNG XE THÀNH CÔNG";
         String charged = r.passUsed() && r.charged() == 0 ? "Đã dùng vé tháng, không trừ tiền"
-                : "Trừ tiền: " + Money.format(r.charged()) + (r.passUsed() ? " (lượt này dùng vé tháng)" : "");
+                : r.charged() == 0 ? "Không trừ tiền" + (r.tapIn() ? " lúc lên xe" : "")
+                : "Đã trừ " + Money.format(r.charged())
+                        + (r.penalty() ? " (gồm phí quên quẹt xuống chuyến trước)" : "")
+                        + (r.passUsed() ? " (lượt này dùng vé tháng)" : "");
+        List<String> extra = new java.util.ArrayList<>(r.notes());
+        extra.add("Đã xác thực thẻ bằng chữ ký số");
         paint(delivered ? UiTheme.SUCCESS_BG : UiTheme.WARNING_BG, ink,
                 what + (r.outcome().status() == Status.QUEUED ? " (NGOẠI TUYẾN)" : ""),
-                charged + " - " + r.message(), balanceText, warn, r.notes());
+                charged, balanceText, warn, extra);
     }
 
     private void paint(Color background, Color ink, String head, String text, String balanceText, String warn,
@@ -254,14 +322,23 @@ public final class TerminalPanel extends CardPanel {
             return; // giữ kết quả của lần quẹt gần nhất trên màn hình
         }
         if (card == null) {
-            paint(Color.WHITE, UiTheme.TEXT_MUTED, "MỜI QUẸT THẺ", "Cắm thẻ vào khe để mô phỏng đưa thẻ lại gần",
-                    " ", " ", List.of());
+            screen.setToolTipText(null);
+            paint(Color.WHITE, UiTheme.TEXT_MUTED, "MỜI QUẸT THẺ", autoTap.isSelected()
+                    ? "Cắm thẻ vào khe (mô phỏng chạm thẻ), máy sẽ tự quẹt"
+                    : "Cắm thẻ vào khe rồi bấm QUẸT LÊN XE hoặc QUẸT XUỐNG XE", " ", " ", List.of());
         } else {
             boolean issued = card.state() != CardState.INSTALLED;
+            screen.setToolTipText(null);
             paint(Color.WHITE, UiTheme.PRIMARY, issued ? card.cardId() : "THẺ TRẮNG",
                     Labels.state(card, LocalDate.now()) + (card.onBoard() ? ", đang đi tuyến " + card.tripRoute() : ""),
                     issued ? "Số dư: " + Money.format(card.balance()) : " ",
-                    KioskService.isLow(card) ? "Số dư thấp, vui lòng nạp thêm" : " ", List.of());
+                    card.state() == CardState.ACTIVE && KioskService.isLow(card) ? "Số dư thấp, vui lòng nạp thêm"
+                            : " ", List.of());
+            Route r = (Route) routeBox.getSelectedItem();
+            if (issued && autoTap.isSelected() && isShowing() && r != null) {
+                boolean in = autoDirectionIsIn(r, card);
+                SwingUtilities.invokeLater(() -> tap(in));
+            }
         }
     }
 }

@@ -52,6 +52,7 @@ public final class ReportPanel extends JPanel {
         JPanel north = new JPanel(new BorderLayout(0, 10));
         north.setOpaque(false);
         north.add(UiTheme.row(range, route, UiTheme.primary("Xem báo cáo", this::load)), BorderLayout.NORTH);
+        range.whenPicked(this::load);
         JPanel kpis = new JPanel(new GridLayout(1, 0, 10, 0));
         kpis.setOpaque(false);
         String[] names = {"Lượt khách", "Doanh thu", "Tiền nạp vào ví", "Thẻ hoạt động",

@@ -74,9 +74,11 @@ final class StackedBarChart extends JComponent {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        // chú thích cỡ 12: ở cỡ 11 dấu nặng (Phạt, quẹt) gần như không nhìn thấy
+        g.setFont(UiTheme.font(Font.PLAIN, 12));
+        legend(g, g.getFontMetrics());
         g.setFont(UiTheme.font(Font.PLAIN, 11));
         FontMetrics fm = g.getFontMetrics();
-        legend(g, fm);
         hits.clear();
         if (bars.isEmpty()) {
             g.setColor(UiTheme.TEXT_MUTED);

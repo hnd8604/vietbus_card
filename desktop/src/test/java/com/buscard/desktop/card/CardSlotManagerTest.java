@@ -38,7 +38,7 @@ class CardSlotManagerTest extends DesktopTest {
         CardSlotManager.UnreadableCardImageException e = assertThrows(
                 CardSlotManager.UnreadableCardImageException.class, () -> app.slots.insertSavedSimulatedCard("BC01"));
         assertEquals("BC01", e.slotId());
-        assertTrue(e.getMessage().contains("Reset"));
+        assertTrue(e.getMessage().contains("Làm trắng"));
         assertEquals(false, app.slots.isCardInserted());
         app.slots.resetCardSlot("BC01");
         assertEquals(com.buscard.common.CardConstants.CardState.INSTALLED,

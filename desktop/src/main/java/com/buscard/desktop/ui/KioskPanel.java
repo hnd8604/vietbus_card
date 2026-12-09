@@ -1,6 +1,7 @@
 package com.buscard.desktop.ui;
 
 import com.buscard.common.CardConstants.CardState;
+import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.PassType;
 import com.buscard.common.PassengerProfile;
 import com.buscard.desktop.AppContext;
@@ -32,6 +33,7 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPasswordField;
@@ -47,7 +49,6 @@ public final class KioskPanel extends CardPanel {
     }
 
     private final SmartCardVisualPanel visual = new SmartCardVisualPanel();
-    private final JLabel balance = new JLabel("-");
     private final JLabel lowBalance = new JLabel("Số dư thấp, vui lòng nạp thêm tiền");
     private final JLabel passState = UiTheme.muted("Vé tháng: -");
 
@@ -69,7 +70,7 @@ public final class KioskPanel extends CardPanel {
     private final PhotoBox photo = new PhotoBox();
     private final JButton choosePhoto = UiTheme.button("Chọn ảnh...", this::onChoosePhoto);
     private final JButton editProfile = UiTheme.primary("Thay đổi thông tin", this::onEditProfile);
-    private final JButton saveProfile = UiTheme.primary("Lưu thay đổi (mã hóa AES trên thẻ)", this::onSaveProfile);
+    private final JButton saveProfile = UiTheme.primary("Lưu thay đổi", this::onSaveProfile);
     private final JButton cancelEdit = UiTheme.button("Hủy", this::onCancelEdit);
     private final JLabel profileMode = UiTheme.muted("Nhập PIN để xem hồ sơ trên thẻ");
     /**
@@ -86,6 +87,8 @@ public final class KioskPanel extends CardPanel {
             DataTable.text("Tuyến / trạm", 120, Line::place), DataTable.text("Trạng thái", 120, Line::state)));
     private final DataTable<Trip> trips = new DataTable<>(TripPanel.columns(false));
     private int quoteTicket;
+    /** Lịch sử của thẻ đang cắm đã được tải sau khi nhập PIN. */
+    private boolean historyLoaded;
 
     private final JButton openAccount = UiTheme.primary("Nhập PIN để mở", this::onOpenAccount);
     private final JLabel accountState = UiTheme.muted("Nhập PIN của thẻ để xem tài khoản hành khách");
@@ -109,6 +112,15 @@ public final class KioskPanel extends CardPanel {
         tabs.addTab("Lịch sử giao dịch", historyTab());
         tabs.addTab("Tài khoản hành khách", accountTab());
         add(tabs, BorderLayout.CENTER);
+        // PIN đã nhập một lần cho thẻ này thì mở tab là thấy ngay, không phải bấm thêm
+        tabs.addChangeListener(e -> {
+            boolean open = card != null && app.workspace.isOpenFor(card.cardId());
+            if (open && tabs.getSelectedIndex() == 2 && !historyLoaded) {
+                fetchHistory();
+            } else if (open && tabs.getSelectedIndex() == 3 && !accountKnown) {
+                loadAccount();
+            }
+        });
 
         passType.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -124,27 +136,29 @@ public final class KioskPanel extends CardPanel {
         cardChanged(true);
     }
 
+    /** Cột trái: hình thẻ (đã có số dư và vé tháng), cảnh báo số dư thấp và đổi PIN. */
     private JPanel left() {
         JPanel column = new JPanel();
         column.setOpaque(false);
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-                JPanel preview = new JPanel(new BorderLayout());
-        preview.add(visual, BorderLayout.NORTH);
-        column.add(UiTheme.createSectionCard("Thẻ đang cắm", preview));
-        column.add(Box.createVerticalStrut(12));
-
-        JPanel wallet = new JPanel(new GridLayout(0, 1, 0, 6));
-        balance.setFont(UiTheme.font(Font.BOLD, 26));
-        wallet.add(balance);
+        JPanel below = new JPanel();
+        below.setLayout(new BoxLayout(below, BoxLayout.Y_AXIS)); // nhãn ẩn không chiếm chỗ (GridLayout thì có)
+        below.setOpaque(false);
         lowBalance.setOpaque(true);
         lowBalance.setBackground(UiTheme.WARNING_BG);
         lowBalance.setForeground(UiTheme.WARNING);
         lowBalance.setFont(UiTheme.font(Font.BOLD, 13));
         lowBalance.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-        wallet.add(lowBalance);
-        wallet.add(passState);
-        wallet.add(changePin);
-        column.add(UiTheme.createSectionCard("Số dư", wallet));
+        for (JComponent c : new JComponent[] {lowBalance, passState, changePin}) {
+            c.setAlignmentX(Component.LEFT_ALIGNMENT);
+            c.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, c.getPreferredSize().height + 8));
+            below.add(c);
+            below.add(Box.createVerticalStrut(6));
+        }
+        JPanel preview = new JPanel(new BorderLayout(0, 10));
+        preview.add(visual, BorderLayout.NORTH);
+        preview.add(below, BorderLayout.CENTER);
+        column.add(UiTheme.createSectionCard("Thẻ đang cắm", preview));
         return UiTheme.side(column, 350);
     }
 
@@ -160,7 +174,7 @@ public final class KioskPanel extends CardPanel {
         passPrice.setFont(UiTheme.font(Font.BOLD, 18));
         passPrice.setForeground(UiTheme.PRIMARY_DARK);
         JPanel pass = new JPanel(new BorderLayout(0, 8));
-        pass.add(UiTheme.form("Loại vé:", passType, "Tuyến:", passRoute, "Giá (Backend báo):", passPrice,
+        pass.add(UiTheme.form("Loại vé:", passType, "Tuyến:", passRoute, "Giá:", passPrice,
                 "Thời hạn:", passNote), BorderLayout.CENTER);
         pass.add(buyPass, BorderLayout.SOUTH);
 
@@ -179,7 +193,7 @@ public final class KioskPanel extends CardPanel {
     private JPanel profileTab() {
         JPanel body = new JPanel(new BorderLayout(16, 10));
         body.add(UiTheme.row(unlock, profileMode), BorderLayout.NORTH);
-        body.add(UiTheme.form("Họ và tên:", fullName, "Ngày sinh (YYYY-MM-DD):", dob, "Số điện thoại:", phone,
+        body.add(UiTheme.form("Họ và tên:", fullName, "Ngày sinh (dd/MM/yyyy):", dob, "Số điện thoại:", phone,
                 "Đối tượng:", category), BorderLayout.CENTER);
         JPanel photoSide = new JPanel(new BorderLayout(0, 6));
         photoSide.setOpaque(false);
@@ -254,7 +268,9 @@ public final class KioskPanel extends CardPanel {
         Async.card(this, () -> app.slots.getClient() == null ? null
                 : app.kiosk.planPass(app.slots.getClient(), type, routeId, LocalDate.now()), plan -> {
             if (ticket == quoteTicket && plan != null) {
-                passPrice.setText(Money.format(plan.price()));
+                String note = discountNote(plan);
+                passPrice.setText(note.isEmpty() ? Money.format(plan.price()) : "<html>" + Money.format(plan.price())
+                        + "<span style='font-weight:normal;font-size:0.75em;color:#64748B'>" + note + "</span></html>");
                 passNote.setText((plan.extension() ? "Cộng dồn, đến " : "Từ hôm nay, đến ") + plan.newExpiry()
                         + (plan.needsConfirmation() ? " (thay vé hiện có)" : ""));
             }
@@ -265,6 +281,17 @@ public final class KioskPanel extends CardPanel {
         });
     }
 
+    /** Vì sao giá thấp hơn giá niêm yết: đối tượng ưu tiên của thẻ. */
+    private String discountNote(PassPlan plan) {
+        if (card == null || card.category() == Category.NORMAL) {
+            return "";
+        }
+        Route r = (Route) passRoute.getSelectedItem();
+        String list = plan.type() == PassType.SINGLE_ROUTE && r != null && r.routeId() == plan.routeId()
+                && r.monthlyPassPrice() > plan.price() ? ", giá gốc " + Money.format(r.monthlyPassPrice()) : "";
+        return "  (ưu đãi " + card.category().label + list + ")";
+    }
+
     @Override
     protected void cardChanged(boolean newCard) {
         boolean active = card != null && card.state() == CardState.ACTIVE;
@@ -273,7 +300,6 @@ public final class KioskPanel extends CardPanel {
         changePin.setEnabled(active);
         loadHistory.setEnabled(active);
         boolean issued = card != null && card.state() != CardState.INSTALLED;
-        balance.setText(issued ? Money.format(card.balance()) : "-");
         lowBalance.setVisible(card != null && KioskService.isLow(card));
         passState.setText("Vé tháng: " + (issued
                 ? Labels.pass(card.passType(), card.passRoute(), card.passExpiry()) : "-"));
@@ -281,6 +307,7 @@ public final class KioskPanel extends CardPanel {
             editingProfile = false;
             transactions.show(List.of());
             trips.show(List.of());
+            historyLoaded = false;
             quotePass();
             account = null;
             accountKnown = false;
@@ -306,7 +333,7 @@ public final class KioskPanel extends CardPanel {
             // Đang sửa thì giữ những gì người dùng đã gõ; chỉ nạp lại từ thẻ ở chế độ xem.
             PassengerProfile p = open ? app.workspace.profile() : null;
             fullName.setText(p == null ? "" : p.fullName());
-            dob.setText(p == null || p.dateOfBirth() == null ? "" : p.dateOfBirth().toString());
+            dob.setText(p == null ? "" : Inputs.formatDate(p.dateOfBirth()));
             phone.setText(p == null ? "" : p.phone());
         }
         category.setText(card == null || !open ? "" : card.category().label);
@@ -317,6 +344,8 @@ public final class KioskPanel extends CardPanel {
         }
         boolean active = card != null && card.state() == CardState.ACTIVE;
         unlock.setEnabled(active && !open);
+        loadHistory.setText(open ? "Tải lại lịch sử" : "Nhập PIN để xem lịch sử");
+        openAccount.setText(open ? "Xem tài khoản" : "Nhập PIN để mở");
         choosePhoto.setVisible(editingProfile);
         choosePhoto.setEnabled(editingProfile);
         editProfile.setEnabled(open && !editingProfile);
@@ -484,6 +513,7 @@ public final class KioskPanel extends CardPanel {
                     t.verified() ? "Đã đối soát" : "Chữ ký sai")));
             transactions.show(lines);
             trips.show(h.trips());
+            historyLoaded = true;
         });
     }
 

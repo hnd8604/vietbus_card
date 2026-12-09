@@ -124,7 +124,7 @@ Thao tác ở tab **Máy quẹt trên xe**: chọn *Tuyến xe buýt* và *Trạ
 
 | ID | Thao tác | Kết quả mong đợi | Đạt | Ghi chú |
 |---|---|---|---|---|
-| TC-5.1 | **Máy bán vé**, cắm A → *Mua / gia hạn vé tháng*: loại một tuyến, tuyến 01 | *Giá (Backend báo)*: 140.000 đ | [ ] | |
+| TC-5.1 | **Máy bán vé**, cắm A → *Mua / gia hạn vé tháng*: loại một tuyến, tuyến 01 | *Giá*: 140.000 đ | [ ] | |
 | TC-5.2 | **Mua vé tháng**, PIN `0000` (sai) | Báo sai PIN, còn 4 lần thử; không mua được, số dư vẫn 153.500 đ | [ ] | |
 | TC-5.3 | **Mua vé tháng**, PIN `1234` | Mua thành công. **Số dư A = 13.500 đ**. Vé tháng: tuyến 01, từ hôm nay đến hôm nay + 30 ngày. **Cảnh báo số dư thấp** (dưới 20.000 đ) | [ ] | |
 | TC-5.4 | **Máy quẹt**, tuyến 01, cắm A → **QUẸT LÊN XE** | Lên xe thành công, "Đã dùng vé tháng, không trừ tiền". Số dư vẫn 13.500 đ | [ ] | |
@@ -154,7 +154,7 @@ Làm ngay sau phần 5, trước khi quẹt thêm. Mọi số liệu dưới đ�
 |---|---|---|---|---|
 | TC-7.1 | **Máy bán vé**, cắm A → *Hồ sơ hành khách* | Chưa nhập PIN: không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] | |
 | TC-7.2 | **Nhập PIN để xem hồ sơ**, PIN `1234` | Hiện đúng hồ sơ và ảnh đã đăng ký ở TC-2.1 | [ ] | |
-| TC-7.3 | Sửa SĐT thành `0911000111` → **Lưu hồ sơ (mã hóa AES trên thẻ)** | "Đã lưu hồ sơ lên thẻ và Backend" | [ ] | |
+| TC-7.3 | Sửa SĐT thành `0911000111` → **Lưu thay đổi** | "Đã lưu hồ sơ lên thẻ và Backend" | [ ] | |
 | TC-7.4 | Rút thẻ A, cắm lại, mở *Hồ sơ hành khách* | Hồ sơ lại bị ẩn, phải nhập PIN lần nữa; sau khi nhập thấy SĐT mới. **Hành khách và thẻ**: SĐT của Nguyễn Văn An cũng là `0911000111` | [ ] | |
 | TC-7.5 | Cắm B → **Đổi mã PIN**: PIN hiện tại `2468`, PIN mới `1111`, nhập lại `1112` | "Hai lần nhập PIN mới không giống nhau", PIN không đổi | [ ] | |
 | TC-7.6 | Đổi lại đúng: `2468` → `1111`, nhập lại `1111` | "Đã đổi mã PIN". Xem hồ sơ bằng `1111` được, hồ sơ vẫn còn nguyên (không mất dữ liệu khi đổi PIN) | [ ] | |

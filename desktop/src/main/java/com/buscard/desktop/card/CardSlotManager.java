@@ -104,7 +104,7 @@ public class CardSlotManager {
 
         UnreadableCardImageException(String slotId, Throwable cause) {
             super("Không đọc được thẻ ảo '" + slotId + "' (có thể được lưu bởi phiên bản ứng dụng cũ). "
-                    + "Hãy làm trắng (Reset) khe này để dùng lại.", cause);
+                    + "Hãy bấm Làm trắng để đưa khe này về thẻ trắng rồi dùng lại.", cause);
             this.slotId = slotId;
         }
 
@@ -219,7 +219,7 @@ public class CardSlotManager {
                 String balanceStr = p.getProperty("balance", "0");
                 String state = p.getProperty("state", "ACTIVE");
                 long balance = Long.parseLong(balanceStr);
-                String label = cardId.isEmpty() ? prefix + " (Thẻ trắng)" : prefix + " [" + cardId + " | " + Money.format(balance) + " | " + Labels.state(CardState.valueOf(state)) + "]";
+                String label = cardId.isEmpty() ? prefix + " (Thẻ trắng)" : prefix + ": " + cardId + " · " + Money.format(balance) + " · " + Labels.state(CardState.valueOf(state));
                 return new CardSlotInfo(slotId, label, false, false);
             } catch (Exception ignored) {
             }

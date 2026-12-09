@@ -50,6 +50,8 @@ public final class RoutePanel extends JPanel {
     private final JTextField passPrice = new JTextField(8);
     private final JTextArea stations = new JTextArea(7, 20);
     private final JButton save = UiTheme.primary("Thêm tuyến", this::onSave);
+    private final JButton delete = UiTheme.danger("Xóa tuyến", this::onDelete);
+    private JPanel fields;
     private Route editing;
 
     /** {@code onChanged}: các màn hình khác phải tải lại danh sách tuyến. */
@@ -65,21 +67,28 @@ public final class RoutePanel extends JPanel {
             }
         });
         JPanel list = new JPanel(new BorderLayout(0, 8));
-        list.add(UiTheme.row(UiTheme.button("Làm mới", this::load), UiTheme.danger("Xóa tuyến đã chọn",
-                this::onDelete)), BorderLayout.NORTH);
+        list.add(UiTheme.row(UiTheme.button("Làm mới", this::load),
+                UiTheme.muted("Chọn một tuyến để sửa ở khung bên phải")), BorderLayout.NORTH);
         list.add(table, BorderLayout.CENTER);
         add(UiTheme.createSectionCard("Tuyến, trạm và giá vé", list), BorderLayout.CENTER);
 
         JPanel form = new JPanel(new BorderLayout(0, 8));
-        form.add(UiTheme.form("Mã tuyến (số):", routeId, "Số hiệu:", code, "Tên:", name, "Cách tính:", mode,
-                "Giá cơ bản:", baseFare, "Giá mỗi trạm:", perStation, "Giá tối đa:", maxFare, "Vé tháng:", passPrice),
-                BorderLayout.NORTH);
+        fields = UiTheme.form("Mã tuyến (số):", routeId, "Số hiệu:", code, "Tên:", name, "Cách tính:", mode,
+                "Giá cơ bản:", baseFare, "Giá mỗi trạm:", perStation, "Giá tối đa:", maxFare, "Vé tháng:", passPrice);
+        routeId.setToolTipText("Số từ 1 đến 65535, ghi lên thẻ khi quẹt; không đổi được sau khi tạo");
+        code.setToolTipText("Số hiệu in trên xe, ví dụ 01 hoặc 32");
+        mode.addActionListener(e -> showModeFields());
+        form.add(fields, BorderLayout.NORTH);
         JPanel stationBox = new JPanel(new BorderLayout(0, 4));
         stationBox.setOpaque(false);
         stationBox.add(UiTheme.muted("Trạm theo thứ tự, mỗi dòng: mã trạm; tên trạm"), BorderLayout.NORTH);
         stationBox.add(new JScrollPane(stations), BorderLayout.CENTER);
         form.add(stationBox, BorderLayout.CENTER);
-        form.add(UiTheme.row(save, UiTheme.button("Nhập mới", () -> edit(null))), BorderLayout.SOUTH);
+        JPanel actions = new JPanel(new BorderLayout());
+        actions.setOpaque(false);
+        actions.add(UiTheme.row(save, UiTheme.button("Nhập mới", () -> edit(null))), BorderLayout.WEST);
+        actions.add(delete, BorderLayout.EAST); // nút xóa tách xa nút lưu, chỉ hiện khi đang sửa một tuyến
+        form.add(actions, BorderLayout.SOUTH);
         JPanel side = UiTheme.createSectionCard("Thêm / sửa tuyến", form);
         side.setPreferredSize(new Dimension(360, 100));
         add(side, BorderLayout.EAST);
@@ -121,6 +130,8 @@ public final class RoutePanel extends JPanel {
                 .map(s -> s.stationId() + "; " + s.name()).collect(Collectors.joining("\n")));
         stations.setCaretPosition(0);
         save.setText(r == null ? "Thêm tuyến" : "Lưu thay đổi");
+        delete.setVisible(r != null);
+        showModeFields();
     }
 
     private void onSave() {
@@ -128,8 +139,9 @@ public final class RoutePanel extends JPanel {
             Route r = new Route((int) id("Mã tuyến", routeId.getText()), Inputs.cardId(code.getText()),
                     required("Tên tuyến", name.getText()), (RouteMode) mode.getSelectedItem(),
                     Inputs.nonNegativeNumber("Giá cơ bản", baseFare.getText()),
-                    Inputs.nonNegativeNumber("Giá mỗi trạm", perStation.getText()),
-                    Inputs.nonNegativeNumber("Giá tối đa", maxFare.getText()),
+                    flat() ? 0 : Inputs.nonNegativeNumber("Giá mỗi trạm", perStation.getText()),
+                    flat() ? Inputs.nonNegativeNumber("Giá cơ bản", baseFare.getText())
+                            : Inputs.nonNegativeNumber("Giá tối đa", maxFare.getText()),
                     Inputs.nonNegativeNumber("Giá vé tháng", passPrice.getText()), parseStations(stations.getText()));
             if (r.maxFare() < r.baseFare()) {
                 throw new ServiceException("Giá tối đa không được nhỏ hơn giá cơ bản");
@@ -139,6 +151,26 @@ public final class RoutePanel extends JPanel {
         } catch (RuntimeException e) {
             Dialogs.error(this, Errors.describe(e));
         }
+    }
+
+    private boolean flat() {
+        return mode.getSelectedItem() != RouteMode.DISTANCE;
+    }
+
+    /** Tuyến đồng giá không dùng giá mỗi trạm và giá tối đa: ẩn hai ô đó (kèm nhãn). */
+    private void showModeFields() {
+        if (fields == null) {
+            return;
+        }
+        boolean distance = !flat();
+        for (JTextField f : new JTextField[] {perStation, maxFare}) {
+            int i = java.util.Arrays.asList(fields.getComponents()).indexOf(f);
+            f.setVisible(distance);
+            if (i > 0) {
+                fields.getComponent(i - 1).setVisible(distance);
+            }
+        }
+        fields.revalidate();
     }
 
     private static String required(String field, String text) {
@@ -181,10 +213,10 @@ public final class RoutePanel extends JPanel {
     }
 
     private void onDelete() {
-        Route r = table.selected();
+        Route r = editing;
         if (r == null) {
             Dialogs.error(this, "Hãy chọn một tuyến");
-        } else if (Dialogs.confirm(this, "Xóa " + r.name() + "?")) {
+        } else if (Dialogs.confirm(this, "Xóa " + r.name() + "?\nMáy quẹt và máy bán vé sẽ không còn thấy tuyến này.")) {
             change(() -> {
                 app.backend.deleteRoute(r.routeId());
                 return null;

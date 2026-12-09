@@ -125,7 +125,7 @@ public class SmartCardVisualPanel extends JPanel {
 
         g2.setFont(UiTheme.font(Font.PLAIN, 10));
         g2.setColor(new Color(255, 255, 255, 200));
-        g2.drawString("JAVA CARD 3.0.5  •  AES-128  •  RSA-1024", x + 20, y + 45);
+        g2.drawString("Thẻ xe buýt thông minh", x + 20, y + 45);
 
         // Nhãn trạng thái góc trên bên phải
         String stateText = Labels.state(info, LocalDate.now()).toUpperCase();
@@ -185,7 +185,7 @@ public class SmartCardVisualPanel extends JPanel {
         g2.setFont(UiTheme.font(Font.BOLD, 12));
         String ownerText = unlockedProfile != null
                 ? unlockedProfile.fullName().toUpperCase()
-                : (info.state() == CardState.INSTALLED ? "CHƯA CÁ NHÂN HÓA" : "HỒ SƠ ĐANG MÃ HÓA AES");
+                : (info.state() == CardState.INSTALLED ? "CHƯA CÁ NHÂN HÓA" : "HỒ SƠ ĐƯỢC BẢO VỆ BẰNG PIN");
         g2.setColor(new Color(255, 255, 255, 235));
         g2.drawString(ownerText, x + 20, y + h - 34);
 

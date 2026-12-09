@@ -61,10 +61,24 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
 
         cardSelector = new JComboBox<>();
         cardSelector.setFont(UiTheme.font(Font.PLAIN, 12));
-        cardSelector.setPreferredSize(new Dimension(240, 32));
+        cardSelector.setPreferredSize(new Dimension(330, 32));
+        cardSelector.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
+                                                                   boolean selected, boolean focus) {
+                java.awt.Component c = super.getListCellRendererComponent(list, value, index, selected, focus);
+                setToolTipText(value == null ? null : value.toString()); // tên dài vẫn đọc được khi bị cắt
+                return c;
+            }
+        });
+        cardSelector.addActionListener(e -> {
+            Object item = cardSelector.getSelectedItem();
+            cardSelector.setToolTipText(item == null ? null : item.toString());
+        });
         refreshCardSelector();
         leftPanel.add(cardSelector);
 
+        // một nút duy nhất: chưa có thẻ thì "Cắm thẻ", đã có thẻ thì "Rút thẻ"
         btnInsert = new JButton("Cắm thẻ");
         btnInsert.setPreferredSize(new Dimension(105, 32));
         UiTheme.stylePrimaryButton(btnInsert);
@@ -72,16 +86,19 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
         leftPanel.add(btnInsert);
 
         btnEject = new JButton("Rút thẻ");
-        btnEject.setPreferredSize(new Dimension(95, 32));
+        btnEject.setPreferredSize(new Dimension(105, 32));
         UiTheme.styleSoftButton(btnEject);
-        btnEject.setEnabled(false);
+        btnEject.setVisible(false);
         btnEject.addActionListener(e -> onEjectClicked());
         leftPanel.add(btnEject);
 
-        btnResetSlot = new JButton("Reset");
-        btnResetSlot.setPreferredSize(new Dimension(88, 32));
-        UiTheme.styleDangerButton(btnResetSlot);
-        btnResetSlot.setToolTipText("Xóa toàn bộ dữ liệu thẻ trong khe cắm đã chọn để đưa về thẻ trắng ban đầu");
+        // làm trắng xóa dữ liệu thẻ: đặt cách xa nút cắm/rút và chỉ hiện khi khe đang trống
+        leftPanel.add(javax.swing.Box.createHorizontalStrut(12));
+        btnResetSlot = new JButton("Làm trắng...");
+        btnResetSlot.setPreferredSize(new Dimension(110, 32));
+        UiTheme.styleSoftButton(btnResetSlot);
+        btnResetSlot.setForeground(UiTheme.DANGER);
+        btnResetSlot.setToolTipText("Xóa toàn bộ dữ liệu của thẻ ảo đang chọn để đưa về thẻ trắng ban đầu");
         btnResetSlot.addActionListener(e -> onResetSlotClicked());
         leftPanel.add(btnResetSlot);
 
@@ -184,7 +201,7 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
         if (choice == JOptionPane.YES_OPTION) {
             slotManager.resetCardSlot(selected.slotId);
             refreshCardSelector();
-            JOptionPane.showMessageDialog(this, "Đã làm trắng thẻ thành công! Bạn có thể cắm thẻ để phát hành lại từ đầu.", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            Toast.show(this, "Đã làm trắng thẻ. Cắm thẻ để phát hành lại từ đầu.");
         }
     }
 
@@ -196,18 +213,18 @@ public class CardSlotPanel extends JPanel implements CardSlotManager.CardSlotLis
                 cardSelector.setSelectedIndex(i);
             }
         }
-        btnInsert.setEnabled(false);
-        btnEject.setEnabled(true);
-        btnResetSlot.setEnabled(false);
+        btnInsert.setVisible(false);
+        btnEject.setVisible(true);
+        btnResetSlot.setVisible(false);
         cardSelector.setEnabled(false);
         updateTelemetry(cardName, info);
     }
 
     @Override
     public void onCardEjected() {
-        btnInsert.setEnabled(true);
-        btnEject.setEnabled(false);
-        btnResetSlot.setEnabled(true);
+        btnInsert.setVisible(true);
+        btnEject.setVisible(false);
+        btnResetSlot.setVisible(true);
         cardSelector.setEnabled(true);
 
         lblCardName.setText("Chưa cắm thẻ");

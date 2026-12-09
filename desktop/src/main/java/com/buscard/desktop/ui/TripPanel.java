@@ -50,6 +50,7 @@ public final class TripPanel extends JPanel {
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.add(UiTheme.row(new JLabel("Mã thẻ:"), cardId, route, range,
                 UiTheme.primary("Xem", () -> table.firstPage())), BorderLayout.NORTH);
+        range.whenPicked(() -> table.firstPage());
         body.add(table, BorderLayout.CENTER);
         add(UiTheme.createSectionCard("Lịch sử chuyến đi", body), BorderLayout.CENTER);
     }

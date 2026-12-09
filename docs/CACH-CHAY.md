@@ -124,7 +124,7 @@ Nút **"Chạy máy quẹt ngoại tuyến"** ở màn hình đăng nhập mở 
 | `rejected_tx.json` | Giao dịch Backend từ chối (gửi lại được) |
 | bộ đệm tuyến, thẻ, danh sách đen, phiếu phát hành dở | Cho chế độ ngoại tuyến |
 
-Không xóa `pending_tx_queue.json` khi còn giao dịch chưa đồng bộ. Thẻ ảo lưu bởi phiên bản applet cũ có thể không đọc được: ứng dụng đề nghị làm trắng khe (Reset).
+Không xóa `pending_tx_queue.json` khi còn giao dịch chưa đồng bộ. Thẻ ảo lưu bởi phiên bản applet cũ có thể không đọc được: ứng dụng đề nghị làm trắng khe (nút *Làm trắng...*).
 
 ## 6. Kịch bản demo nhanh
 
@@ -152,5 +152,5 @@ Tuyến mặc định (tạo khi CSDL trống):
 | Maven không tìm thấy `com.licel:jcardsim:3.0.5-vietbus` | Chạy `scripts/setup-jcardsim.sh` |
 | Desktop báo lỗi `InaccessibleObjectException` | Chạy bằng `run-all.sh` / `run-all.bat` (có cờ `--add-opens`), không chạy `java -jar` trực tiếp |
 | Test hoặc build cho kết quả lạ sau khi sửa trong VS Code | IDE ghi đè `target/classes`; dùng `scripts/verify.sh` (luôn build sạch) hoặc tắt `java.autobuild.enabled` |
-| Thẻ ảo không đọc được sau khi đổi applet | Làm trắng khe (Reset) rồi phát hành lại |
+| Thẻ ảo không đọc được sau khi đổi applet | Làm trắng khe (nút *Làm trắng...*) rồi phát hành lại |
 | Máy quẹt ngoại tuyến từ chối thẻ mới | Thẻ phải được quẹt online ở máy đó ít nhất một lần |

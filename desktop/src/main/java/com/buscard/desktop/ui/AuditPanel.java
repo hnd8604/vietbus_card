@@ -30,6 +30,7 @@ public final class AuditPanel extends JPanel {
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.add(UiTheme.row(new JLabel("Từ khóa:"), query, new JLabel("Hành động:"), action, range,
                 UiTheme.primary("Xem", table::firstPage)), BorderLayout.NORTH);
+        range.whenPicked(table::firstPage);
         body.add(table, BorderLayout.CENTER);
         add(UiTheme.createSectionCard("Nhật ký hoạt động hệ thống", body), BorderLayout.CENTER);
     }

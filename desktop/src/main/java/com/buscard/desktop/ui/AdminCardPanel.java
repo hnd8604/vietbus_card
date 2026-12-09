@@ -124,7 +124,7 @@ public final class AdminCardPanel extends CardPanel {
         view.add(scroll(blankView()), BLANK);
         view.add(scroll(issuedView()), ISSUED);
         view.add(UiTheme.emptyState("Thẻ đã bị thu hồi", new JLabel("<html><div style='text-align:center;"
-                + "width:360px'>Thẻ này không dùng lại được. Nếu là thẻ ảo, có thể rút thẻ rồi bấm <b>Reset</b> "
+                + "width:360px'>Thẻ này không dùng lại được. Nếu là thẻ ảo, có thể rút thẻ rồi bấm <b>Làm trắng</b> "
                 + "để làm trắng khe.</div></html>")), REVOKED);
         view.setOpaque(false);
         add(view, BorderLayout.CENTER);
@@ -230,7 +230,8 @@ public final class AdminCardPanel extends CardPanel {
                                                           boolean focus) {
                 String text = value instanceof Passenger p ? p.fullName() + " · " + p.category().label
                         + (p.phone() == null || p.phone().isBlank() ? "" : " · " + p.phone())
-                        + (p.cardIssued() ? " · đã có thẻ " + p.cardId() : "") : "";
+                        + (p.cardIssued() ? " · đã có thẻ " + p.cardId() : "")
+                        : index < 0 ? "Chọn hành khách..." : "";
                 return super.getListCellRendererComponent(list, text, index, selected, focus);
             }
         };
@@ -272,7 +273,10 @@ public final class AdminCardPanel extends CardPanel {
         Async.net(this, () -> app.backend.passengers(q, 0, 50).items(), (List<Passenger> items) -> {
             Passenger selected = (Passenger) passenger.getSelectedItem();
             passenger.removeAllItems();
-            items.forEach(passenger::addItem);
+            // người chưa có thẻ lên đầu; không chọn sẵn ai để tránh phát hành nhầm cho người đã có thẻ
+            items.stream().sorted(java.util.Comparator.comparing(Passenger::cardIssued))
+                    .forEach(passenger::addItem);
+            passenger.setSelectedIndex(-1);
             if (selected != null) {
                 items.stream().filter(p -> p.id().equals(selected.id())).findFirst()
                         .ifPresent(passenger::setSelectedItem);
@@ -326,7 +330,7 @@ public final class AdminCardPanel extends CardPanel {
         resetTries.setVisible(wrongPins);
         resetTries.setEnabled(wrongPins);
         idMeaning.setText(card == null || blank ? (blank ? "Thẻ trắng, sẵn sàng phát hành" : " ")
-                : CardIds.describe(card.cardId()).orElse("Mã thẻ theo định dạng cũ (trước khi tự sinh)"));
+                : CardIds.describe(card.cardId()).orElse(" "));
         pinTries.setText(!usable ? " " : card.pinTriesRemaining() == 0
                 ? "PIN bị khóa: đã nhập sai " + CardConstants.PIN_TRY_LIMIT + " lần"
                 : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN");

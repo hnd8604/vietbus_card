@@ -1,14 +1,27 @@
 package com.buscard.desktop.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.buscard.common.CardConstants.CardState;
+import com.buscard.common.CardConstants.Category;
+import com.buscard.common.CardConstants.LockReason;
+import com.buscard.common.CardConstants.PassType;
+import com.buscard.common.CardConstants.RouteMode;
+import com.buscard.common.CardInfo;
+import com.buscard.desktop.net.Api.Route;
+import com.buscard.desktop.net.Api.Station;
+import com.buscard.desktop.service.Inputs;
 import com.buscard.desktop.service.ServiceException;
 import com.buscard.desktop.util.PhotoUtils;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Random;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -54,5 +67,40 @@ class UiLogicTest {
         byte[] jpeg = PhotoUtils.preparePhotoForCard(f);
         assertTrue(jpeg.length <= 8192, String.valueOf(jpeg.length));
         assertTrue(PhotoUtils.bytesToImage(jpeg) != null);
+    }
+
+    private static CardInfo card(boolean onBoard, int tripRoute) {
+        return new CardInfo(CardState.ACTIVE, LockReason.NONE, "VB26N00001", LocalDate.now().plusYears(1),
+                Category.NORMAL, 50_000, PassType.NONE, 0, null, onBoard, tripRoute, onBoard ? 8601 : 0,
+                onBoard ? LocalDateTime.now() : null, 3, 5, 0);
+    }
+
+    private static Route route(int id, RouteMode mode) {
+        return new Route(id, String.valueOf(id), "Tuyến " + id, mode, 5_000, mode == RouteMode.DISTANCE ? 2_500 : 0,
+                20_000, 250_000, List.of(new Station(1, 1, "A"), new Station(2, 2, "B")));
+    }
+
+    @Test
+    void autoTapDirectionFollowsTheOpenTripOnThisRoute() {
+        Route flat = route(1, RouteMode.FLAT);
+        Route distance = route(86, RouteMode.DISTANCE);
+        assertTrue(TerminalPanel.autoDirectionIsIn(flat, card(false, 0)), "đồng giá: luôn lên xe");
+        assertTrue(TerminalPanel.autoDirectionIsIn(flat, card(true, 1)), "đồng giá: không có quẹt xuống");
+        assertTrue(TerminalPanel.autoDirectionIsIn(distance, card(false, 0)), "chưa lên xe: lên xe");
+        assertFalse(TerminalPanel.autoDirectionIsIn(distance, card(true, 86)), "đang đi tuyến này: xuống xe");
+        assertTrue(TerminalPanel.autoDirectionIsIn(distance, card(true, 32)),
+                "chuyến mở ở tuyến khác (quên quẹt xuống): lần này là lên xe");
+    }
+
+    @Test
+    void datesAcceptVietnameseAndIsoFormats() {
+        assertEquals(LocalDate.of(2003, 5, 15), Inputs.date("Ngày sinh", "15/05/2003"));
+        assertEquals(LocalDate.of(2003, 5, 5), Inputs.date("Ngày sinh", "5/5/2003"));
+        assertEquals(LocalDate.of(2003, 5, 15), Inputs.date("Ngày sinh", " 2003-05-15 "));
+        assertEquals("05/01/2027", Inputs.formatDate(LocalDate.of(2027, 1, 5)));
+        assertEquals("", Inputs.formatDate(null));
+        for (String bad : new String[] {"31/02/2003", "15-05-2003", "2003/05/15", "abc", "15/13/2003"}) {
+            assertThrows(ServiceException.class, () -> Inputs.date("Ngày sinh", bad), bad);
+        }
     }
 }

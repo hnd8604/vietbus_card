@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -38,6 +39,10 @@ public final class AccountPanel extends JPanel {
     private final JComboBox<Option<Role>> roleFilter = new JComboBox<>();
     private final DataTable<User> table;
 
+    private final JButton edit = UiTheme.button("Sửa", this::onEdit);
+    private final JButton toggle = UiTheme.button("Khóa", this::onToggle);
+    private final JButton reset = UiTheme.danger("Đặt lại mật khẩu", this::onReset);
+
     public AccountPanel(AppContext app) {
         this.app = app;
         UiTheme.screen(this);
@@ -59,12 +64,13 @@ public final class AccountPanel extends JPanel {
         body.add(table, BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout(0, 4));
         south.setOpaque(false);
-        south.add(UiTheme.selectionBar(UiTheme.button("Sửa", this::onEdit),
-                UiTheme.button("Khóa / mở khóa", this::onToggle), UiTheme.danger("Đặt lại mật khẩu", this::onReset)),
-                BorderLayout.NORTH);
-        south.add(UiTheme.muted("Tài khoản mới và tài khoản vừa đặt lại mật khẩu phải đổi mật khẩu khi đăng nhập. "
-                + "Tài khoản hành khách được mở và đặt lại mật khẩu tại máy bán vé bằng thẻ và PIN."),
+        south.add(UiTheme.selectionBar(edit, toggle, reset), BorderLayout.NORTH);
+        south.add(UiTheme.muted("<html>Tài khoản mới và tài khoản vừa đặt lại mật khẩu phải đổi mật khẩu khi đăng "
+                + "nhập. Tài khoản hành khách được mở và đặt lại mật khẩu tại máy bán vé bằng thẻ và PIN.</html>"),
                 BorderLayout.SOUTH);
+        // nút đi theo dòng đang chọn: chưa chọn thì tắt, chữ "Khóa"/"Mở khóa" theo trạng thái tài khoản
+        table.onSelect(this::showSelection);
+        showSelection(null);
         body.add(south, BorderLayout.SOUTH);
         add(UiTheme.createSectionCard("Tài khoản đăng nhập", body), BorderLayout.CENTER);
         query.addActionListener(e -> table.firstPage());
@@ -216,6 +222,15 @@ public final class AccountPanel extends JPanel {
         }
     }
 
+    private void showSelection(User u) {
+        edit.setEnabled(u != null);
+        toggle.setEnabled(u != null);
+        toggle.setText(u != null && !u.enabled() ? "Mở khóa" : "Khóa");
+        reset.setEnabled(u != null && u.role() != Role.PASSENGER);
+        reset.setToolTipText(u != null && u.role() == Role.PASSENGER
+                ? "Mật khẩu hành khách được đặt lại tại máy bán vé bằng thẻ và PIN" : null);
+    }
+
     private User selected() {
         User u = table.selected();
         if (u == null) {
@@ -226,7 +241,7 @@ public final class AccountPanel extends JPanel {
 
     private void change(Callable<?> work, String done) {
         Async.net(this, work, ok -> {
-            Dialogs.info(this, done);
+            Toast.show(this, done);
             load();
         });
     }
@@ -234,7 +249,7 @@ public final class AccountPanel extends JPanel {
     /** Lỗi nhập liệu hoặc Backend từ chối: báo lỗi rồi mở lại hộp thoại với giá trị đã nhập. */
     private void retrying(Callable<?> work, Runnable again, String done) {
         Async.net(this, work, ok -> {
-            Dialogs.info(this, done);
+            Toast.show(this, done);
             load();
         }, t -> {
             Dialogs.error(this, Errors.describe(t));

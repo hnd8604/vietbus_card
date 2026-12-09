@@ -252,7 +252,7 @@ class SpecPanelsTest extends SpecSupport {
         for (String b : money) {
             assertTrue(enabled(k, b), "active card: " + b);
         }
-        assertFalse(enabled(k, "Lưu thay đổi (mã hóa AES trên thẻ)"), "profile is locked until the PIN is entered");
+        assertFalse(enabled(k, "Lưu thay đổi"), "profile is locked until the PIN is entered");
         assertFalse(enabled(k, "Thay đổi thông tin"), "profile is locked until the PIN is entered");
         for (int i = 0; i < 5; i++) {
             try {
@@ -283,11 +283,11 @@ class SpecPanelsTest extends SpecSupport {
         assertFalse(onEdt(() -> k.fullNameField().isEditable()), "xem thì không sửa được");
         assertFalse(enabled(k, "Nhập PIN để xem hồ sơ"), "hồ sơ đã mở");
         assertTrue(enabled(k, "Thay đổi thông tin"));
-        assertFalse(onEdt(() -> button(k, "Lưu thay đổi (mã hóa AES trên thẻ)").isVisible()));
+        assertFalse(onEdt(() -> button(k, "Lưu thay đổi").isVisible()));
 
         edt(k::onEditProfile);
         assertTrue(onEdt(() -> k.fullNameField().isEditable()), "bấm Thay đổi mới sửa được");
-        assertTrue(enabled(k, "Lưu thay đổi (mã hóa AES trên thẻ)"));
+        assertTrue(enabled(k, "Lưu thay đổi"));
         assertTrue(enabled(k, "Hủy"));
         assertFalse(onEdt(() -> button(k, "Thay đổi thông tin").isVisible()));
 
@@ -370,6 +370,48 @@ class SpecPanelsTest extends SpecSupport {
                     .contains(name);
             assertEquals(needsCard, onEdt(bar::isVisible), name);
         }
+    }
+
+    @Test
+    void issueFormDoesNotPreselectAPassenger() {
+        server.addPassenger("Người Thứ Nhất", Category.NORMAL, null);
+        server.addPassenger("Người Thứ Hai", Category.STUDENT, null);
+        MainPanel m = main(Role.ADMIN);
+        blank("blank");
+        edt(() -> m.showScreen("Thẻ đang cắm"));
+        JComboBox<?> passengers = null;
+        for (int i = 0; i < 250 && passengers == null; i++) { // danh sách tải trên luồng mạng, chờ tối đa 5 giây
+            settle();
+            passengers = onEdt(() -> passengerCombo(m.screen("Thẻ đang cắm")));
+            if (passengers == null) {
+                try {
+                    Thread.sleep(20);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+        assertNotNull(passengers, "danh sách hành khách chưa tải");
+        JComboBox<?> box = passengers;
+        assertTrue(onEdt(box::getItemCount) >= 2, "danh sách đã tải");
+        assertEquals(-1, (int) onEdt(box::getSelectedIndex),
+                "không tự chọn ai: phát hành nhầm cho người đầu danh sách là lỗi khó gỡ");
+    }
+
+    private static JComboBox<?> passengerCombo(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JComboBox<?> box && box.getItemCount() > 0
+                    && box.getItemAt(0) instanceof com.buscard.desktop.net.Api.Passenger) {
+                return box;
+            }
+            if (c instanceof Container k) {
+                JComboBox<?> found = passengerCombo(k);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static <T> T first(Container root, Class<T> type) {
