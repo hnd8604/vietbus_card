@@ -34,7 +34,9 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import javax.imageio.ImageIO;
 
 /**
@@ -51,6 +53,11 @@ import javax.imageio.ImageIO;
 public final class DemoSeeder {
 
     static final String PIN = "123456";
+    /** Mật khẩu chung của các tài khoản hành khách demo (đăng nhập app mobile). */
+    static final String PORTAL_PASSWORD = "HanhKhach#1";
+    /** Thẻ được mở tài khoản hành khách tại quầy: slot → tên đăng nhập. */
+    static final Map<String, String> PORTAL_USERS = new TreeMap<>(Map.of(
+            "slot_1", "minhanh", "slot_2", "quocbao", "demo-10", "minhquan", "demo-12", "thithao"));
     static final int DAYS = 7;
     /** Thẻ không được nạp thêm ngừng đi xe khi xuống dưới mức này: học sinh vẫn trả được tuyến 01/32, không trả được tuyến 86. */
     static final long LOW_CARD_FLOOR = 8_000;
@@ -148,6 +155,14 @@ public final class DemoSeeder {
         System.out.println("== Mô phỏng " + DAYS + " ngày đi lại (" + today.minusDays(DAYS - 1L) + " → " + today + ") ==");
         for (Event e : timeline(riders)) {
             e.run();
+        }
+
+        System.out.println("== Mở tài khoản hành khách tại quầy (thẻ + PIN) ==");
+        for (Rider r : riders) {
+            String username = PORTAL_USERS.get(r.person().slot());
+            if (username != null) {
+                openPortalAccount(r, username);
+            }
         }
 
         System.out.println("== Thao tác quản trị cuối tuần ==");
@@ -359,6 +374,16 @@ public final class DemoSeeder {
         }
     }
 
+    /** Chủ thẻ nhập PIN tại máy bán vé rồi tự đặt tên đăng nhập và mật khẩu (đặc tả 11). */
+    private void openPortalAccount(Rider r, String username) {
+        BusCardClient c = r.card.insertInto(kiosk);
+        kiosk.profiles.unlock(c, PIN);
+        kiosk.kiosk.createPortalAccount(c, username, PORTAL_PASSWORD, PORTAL_PASSWORD);
+        r.card.eject();
+        System.out.printf("  %s %s: tài khoản %s / %s%n", r.person().cardId(), r.person().name(), username,
+                PORTAL_PASSWORD);
+    }
+
     // ================================================================== thao tác admin sau tuần mô phỏng
 
     private void finish(Rider r) {
@@ -405,6 +430,8 @@ public final class DemoSeeder {
             }
         }
         System.out.println("  slot_3: để trống (phát hành trực tiếp cho \"Lê Thu Hà\")");
+        System.out.println("  Tài khoản hành khách (app mobile): " + String.join(", ", PORTAL_USERS.values())
+                + ", mật khẩu " + PORTAL_PASSWORD);
         if (anomalies.total() > 0 || sum.anomalies() > 0) {
             System.err.println("BẤT THƯỜNG KHI ĐỐI SOÁT: " + Math.max(anomalies.total(), sum.anomalies()));
             anomalies.items().forEach(t -> System.err.println("  " + t.cardId() + " #" + t.txCounter() + " "

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Giao diện thật vẽ bằng Compose; theme XML chỉ để cửa sổ khởi động không bị chớp màu. -->
+    <style name="Theme.VietBus" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

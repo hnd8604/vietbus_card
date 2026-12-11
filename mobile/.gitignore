@@ -1,0 +1,7 @@
+# Đường dẫn SDK riêng từng máy và thư mục build của Gradle
+local.properties
+.gradle/
+build/
+app/build/
+.kotlin/
+*.apk

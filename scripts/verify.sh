@@ -13,6 +13,19 @@ if ! mvn -B install > "$log" 2>&1; then
 fi
 grep -E "Tests run:.*Time" "$log" | sed 's/^\[[A-Z]*\] //'
 rm -f "$log"
+echo "== mobile (Android) =="
+if [ -f mobile/local.properties ] || [ -n "${ANDROID_HOME:-}" ]; then
+  if (cd mobile && ./gradlew -q --no-daemon testDebugUnitTest > /dev/null 2>&1); then
+    n=$(grep -ho '<testsuite [^>]*' mobile/app/build/test-results/testDebugUnitTest/*.xml \
+      | grep -o ' tests="[0-9]*"' | grep -o '[0-9]*' | awk '{t+=$1} END {print t}')
+    echo "test JVM mobile: PASS ($n test)"
+  else
+    echo "test JVM mobile: FAIL (cd mobile && ./gradlew testDebugUnitTest)"
+    fail=1
+  fi
+else
+  echo "bỏ qua: chưa có Android SDK (tạo mobile/local.properties, xem mobile/README.md)"
+fi
 if [ "${1:-}" = "--final" ]; then
   echo "== e2e =="
   if [ -x scripts/e2e.sh ]; then scripts/e2e.sh || fail=1; else echo "thiếu scripts/e2e.sh"; fail=1; fi

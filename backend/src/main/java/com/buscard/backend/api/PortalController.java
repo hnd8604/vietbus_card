@@ -10,11 +10,13 @@ import com.buscard.backend.repo.BlacklistRepository;
 import com.buscard.backend.repo.BusRouteRepository;
 import com.buscard.backend.security.CurrentUser;
 import com.buscard.backend.service.CardService;
+import com.buscard.backend.service.FareService;
 import com.buscard.backend.service.PortalService;
 import com.buscard.backend.service.RouteCodes;
 import com.buscard.backend.service.RouteHistoryService;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.PassType;
+import com.buscard.common.CardConstants.RouteMode;
 import com.buscard.common.CardConstants.TxType;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -34,7 +36,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Cổng hành khách (chỉ PASSENGER): thẻ, lịch sử giao dịch và chuyến đi của chính mình, tự báo mất. */
+/**
+ * Cổng hành khách (chỉ PASSENGER): thẻ, lịch sử giao dịch và chuyến đi của chính mình, tự báo mất, tra cứu tuyến và
+ * giá vé.
+ */
 @RestController
 @RequestMapping("/api/portal")
 public class PortalController {
@@ -44,11 +49,14 @@ public class PortalController {
     private final BlacklistRepository blacklist;
     private final BusRouteRepository routes;
     private final RouteHistoryService routeHistory;
+    private final FareService fares;
     private final Clock clock;
 
     public PortalController(PortalService portal, CardService cardService, BlacklistRepository blacklist,
-                            BusRouteRepository routes, RouteHistoryService routeHistory, Clock clock) {
+                            BusRouteRepository routes, RouteHistoryService routeHistory, FareService fares,
+                            Clock clock) {
         this.clock = clock;
+        this.fares = fares;
         this.portal = portal;
         this.cardService = cardService;
         this.blacklist = blacklist;
@@ -76,6 +84,35 @@ public class PortalController {
         public String toString() {
             return "ReportLostRequest[" + reason + "]";
         }
+    }
+
+    /**
+     * Tuyến kèm giá niêm yết và giá đã áp dụng ưu đãi theo đối tượng của hành khách. {@code myFare} là giá vé đồng
+     * hạng, hoặc với tuyến theo chặng là giá cơ bản trước khi cộng tiền theo số trạm; {@code myMaxFare} là giá
+     * cao nhất, cũng là mức phí khi quên quẹt xuống.
+     */
+    public record PortalRoute(int routeId, String code, String name, RouteMode mode, long baseFare,
+                              long farePerStation, long maxFare, long monthlyPassPrice, long myFare, long myMaxFare,
+                              long myMonthlyPassPrice, List<RouteController.StationDto> stations) {
+    }
+
+    public record PortalRoutes(Category category, long interlinePassPrice, long myInterlinePassPrice,
+                               List<PortalRoute> routes) {
+    }
+
+    @GetMapping("/routes")
+    public PortalRoutes routes() {
+        Category category = portal.passenger().getCategory();
+        List<PortalRoute> list = routes.findAllByOrderByRouteIdAsc().stream().map(r -> {
+            RouteController.RouteDto dto = RouteController.RouteDto.from(r);
+            FareService.FareQuote quote = fares.quoteTrip(r.getRouteId(), category, null, null);
+            long myPass = fares.quoteMonthlyPass(PassType.SINGLE_ROUTE, r.getRouteId(), category);
+            return new PortalRoute(dto.routeId(), dto.code(), dto.name(), dto.mode(), dto.baseFare(),
+                    dto.farePerStation(), dto.maxFare(), dto.monthlyPassPrice(), quote.minBoardBalance(),
+                    quote.penalty(), myPass, dto.stations());
+        }).toList();
+        return new PortalRoutes(category, FareService.INTERLINE_MONTHLY_PRICE,
+                fares.quoteMonthlyPass(PassType.INTERLINE, null, category), list);
     }
 
     @GetMapping("/me")

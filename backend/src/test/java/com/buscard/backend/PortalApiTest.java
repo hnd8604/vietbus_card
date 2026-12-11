@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.TxType;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
@@ -160,6 +161,53 @@ class PortalApiTest extends ApiTestSupport {
             get(user, "/api/portal/trips").expect(403);
         }
         get(null, "/api/portal/me").expect(401);
+    }
+
+    @Test
+    void thePassengerLooksUpRoutesWithPricesForTheirCategory() throws Exception {
+        int flat = newFlatRoute();
+        int distance = newRouteId();
+        post(ADMIN, "/api/routes", Map.of("routeId", distance, "code", "D" + distance, "name", "Tuyến chặng",
+                "mode", "DISTANCE", "baseFare", 4_000, "farePerStation", 1_000, "maxFare", 9_000,
+                "monthlyPassPrice", 150_000, "stations", List.of(
+                        Map.of("stationId", 7, "sequenceOrder", 2, "name", "Trạm Hai"),
+                        Map.of("stationId", 5, "sequenceOrder", 1, "name", "Trạm Một")))).expect(200);
+
+        String student = portalToken(openAccount(activeCard(Category.STUDENT), 0));
+        JsonNode body = portal(student, HttpMethod.GET, "/api/portal/routes", null).expect(200).body();
+        assertEquals("STUDENT", body.path("category").asText());
+        assertEquals(280_000, body.path("interlinePassPrice").asLong());
+        assertEquals(140_000, body.path("myInterlinePassPrice").asLong());
+        JsonNode f = route(body, flat);
+        assertEquals("P" + flat, f.path("code").asText());
+        assertEquals("FLAT", f.path("mode").asText());
+        assertEquals(6_000, f.path("baseFare").asLong());
+        assertEquals(3_000, f.path("myFare").asLong());
+        assertEquals(50_000, f.path("myMonthlyPassPrice").asLong());
+        JsonNode d = route(body, distance);
+        assertEquals("DISTANCE", d.path("mode").asText());
+        assertEquals(2_000, d.path("myFare").asLong());
+        assertEquals(4_500, d.path("myMaxFare").asLong());
+        assertEquals(75_000, d.path("myMonthlyPassPrice").asLong());
+        assertEquals("Trạm Một", d.path("stations").get(0).path("name").asText(), "trạm theo thứ tự trên tuyến");
+        assertEquals(7, d.path("stations").get(1).path("stationId").asInt());
+
+        String elderly = portalToken(openAccount(activeCard(Category.ELDERLY), 0));
+        JsonNode free = route(portal(elderly, HttpMethod.GET, "/api/portal/routes", null).expect(200).body(), flat);
+        assertEquals(0, free.path("myFare").asLong());
+        assertEquals(50_000, free.path("myMonthlyPassPrice").asLong());
+
+        get(KIOSK, "/api/portal/routes").expect(403);
+        get(null, "/api/portal/routes").expect(401);
+    }
+
+    private static JsonNode route(JsonNode body, int routeId) {
+        for (JsonNode r : body.path("routes")) {
+            if (r.path("routeId").asInt() == routeId) {
+                return r;
+            }
+        }
+        throw new AssertionError("không thấy tuyến " + routeId);
     }
 
     @Test

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backend demo chạy HTTP trong mạng LAN (chưa có HTTPS), nên cho phép cleartext. Triển khai thật phải dùng HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

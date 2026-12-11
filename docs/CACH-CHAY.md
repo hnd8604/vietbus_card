@@ -1,6 +1,6 @@
 # Cách chạy VietBus Card
 
-Hệ thống gồm 3 phần chạy riêng: **thẻ** (applet `BusCardApplet` chạy trong JCardSim, được ứng dụng Desktop nạp sẵn), **Backend** (Spring Boot, cổng 8080) và **Desktop** (Swing: Quản trị, máy bán vé, máy quẹt trên xe).
+Hệ thống gồm 3 phần chạy riêng: **thẻ** (applet `BusCardApplet` chạy trong JCardSim, được ứng dụng Desktop nạp sẵn), **Backend** (Spring Boot, cổng 8080) và **Desktop** (Swing: Quản trị, máy bán vé, máy quẹt trên xe). Thêm một **app Android cho hành khách** (`mobile/`, xem mục 5.1), chỉ đọc dữ liệu qua REST.
 
 ```
  Desktop (Swing)  ──APDU──▶  Thẻ ảo JCardSim (BusCardApplet)
@@ -125,6 +125,10 @@ Nút **"Chạy máy quẹt ngoại tuyến"** ở màn hình đăng nhập mở 
 | bộ đệm tuyến, thẻ, danh sách đen, phiếu phát hành dở | Cho chế độ ngoại tuyến |
 
 Không xóa `pending_tx_queue.json` khi còn giao dịch chưa đồng bộ. Thẻ ảo lưu bởi phiên bản applet cũ có thể không đọc được: ứng dụng đề nghị làm trắng khe (nút *Làm trắng...*).
+
+## 5.1. App mobile hành khách (Android)
+
+App Kotlin + Jetpack Compose trong `mobile/`: hành khách đăng nhập bằng tài khoản mở tại quầy để xem số dư (theo lần đồng bộ gần nhất), vé tháng, lịch sử chuyến đi và giao dịch, chi tiêu theo tháng, tra cứu tuyến và giá vé theo đối tượng, đổi mật khẩu và tự báo mất thẻ. Cần Android SDK platform 37.2; cách build, cài và trỏ tới Backend ở [mobile/README.md](../mobile/README.md). `scripts/seed-demo.sh` mở sẵn 4 tài khoản hành khách `minhanh`, `quocbao`, `minhquan`, `thithao` (mật khẩu `HanhKhach#1`).
 
 ## 6. Kịch bản demo nhanh
 
