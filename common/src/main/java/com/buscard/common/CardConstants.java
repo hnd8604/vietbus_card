@@ -51,6 +51,10 @@ public final class CardConstants {
     public static final int SW_INCORRECT_P1P2 = 0x6A86;
     /** GET_LAST_TX trên thẻ chưa thực hiện giao dịch nào. */
     public static final int SW_NO_RECORD = 0x6A88;
+    /** CHANGE_PIN với PIN mới trùng PIN hiện tại. */
+    public static final int SW_PIN_UNCHANGED = 0x6A97;
+    /** PIN do bên phát hành đặt chưa được chủ thẻ đổi: chưa thể chứng thực PIN cho Backend. */
+    public static final int SW_PIN_CHANGE_REQUIRED = 0x6A98;
 
     public static final int RSA_LEN = 128;
     public static final int CARD_ID_LEN = 16;

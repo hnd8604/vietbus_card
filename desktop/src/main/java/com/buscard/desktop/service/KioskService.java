@@ -134,10 +134,18 @@ public class KioskService {
         return new WalletResult(tx, outcome, tx.balanceAfter() < TerminalService.LOW_BALANCE);
     }
 
+    /**
+     * Đổi PIN, kể cả lần đổi bắt buộc đầu tiên của PIN do quầy cấp. PIN mới phải khác PIN cũ (thẻ cũng tự kiểm tra
+     * điều đó). Sau khi đổi, ở máy bán vé phiên chủ thẻ được mở như khi vừa nhập PIN.
+     */
     public void changePin(BusCardClient client, String oldPin, String newPin) {
         Inputs.pin(newPin);
-        verifyPin(client, oldPin);
+        if (newPin.equals(oldPin)) {
+            throw new ServiceException("Mã PIN mới phải khác mã PIN cũ");
+        }
+        verifier.verifyPinToChangeIt(client, oldPin);
         client.changePin(newPin);
+        verifier.openHolderSession(client);
     }
 
     /** Giao dịch và chuyến đi của thẻ có hồ sơ đã được mở khóa bằng PIN. */

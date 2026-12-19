@@ -109,7 +109,11 @@ class FullScenarioE2ETest {
 
     private static final String PIN_S = "123456";
     private static final String PIN_S_CHANGED = "246810";
+    /** PIN quầy đặt lại cho thẻ S; hành khách đổi nó thành {@link #PIN_S_RESET}. */
+    private static final String PIN_S_COUNTER_RESET = "975310";
     private static final String PIN_S_RESET = "135790";
+    /** PIN quầy cấp cho các thẻ phát hành qua {@link #issue}; hành khách đổi sang PIN riêng ở lần dùng đầu. */
+    private static final String PIN_COUNTER = "909090";
     private static final String PIN_N = "222222";
     private static final String PIN_W = "333333";
     private static final String PIN_E = "444444";
@@ -236,6 +240,7 @@ class FullScenarioE2ETest {
                 () -> assertEquals(Category.STUDENT, chip.category()),
                 () -> assertEquals(idS, chip.cardId()),
                 () -> assertEquals(CardConstants.PIN_TRY_LIMIT, chip.pinTriesRemaining()),
+                () -> assertTrue(chip.pinChangeRequired(), "hành khách phải đổi PIN do quầy cấp"),
                 () -> assertEquals(RsaKeys.fromBase64(card.publicKeyX509()), s.getPublicKey(),
                         "backend holds the key generated on the card"));
         // Tính năng 3: hồ sơ và ảnh đã được ghi mã hóa vào chip.
@@ -303,7 +308,15 @@ class FullScenarioE2ETest {
     @Order(20)
     void f2ChangePinThenFiveWrongPinsLockTheCardThenResetRestoresTheProfile() {
         BusCardClient s = cardS.insertInto(kiosk);
+        BusCardClient issuedPin = s;
+        ServiceException mustChange = assertThrows(ServiceException.class,
+                () -> kiosk.kiosk.topUp(issuedPin, "50000", PIN_S, at(A, 5, 50)));
+        assertTrue(mustChange.getMessage().contains("PIN do quầy cấp"), mustChange.getMessage());
+        assertEquals(0, s.getInfo().balance(), "PIN quầy cấp không nạp được tiền");
+        assertThrows(ServiceException.class, () -> kiosk.kiosk.changePin(issuedPin, PIN_S, PIN_S),
+                "PIN mới phải khác PIN cũ");
         kiosk.kiosk.changePin(s, PIN_S, PIN_S_CHANGED);
+        assertFalse(s.getInfo().pinChangeRequired());
 
         s = cardS.insertInto(kiosk);
         BusCardClient fresh = s;
@@ -337,13 +350,16 @@ class FullScenarioE2ETest {
 
         // Admin đặt lại PIN; chip xóa vùng mã hóa và hồ sơ được ghi lại từ backend.
         BusCardClient adminSlot = cardS.insertInto(admin);
-        admin.admin.resetPin(adminSlot, PIN_S_RESET);
+        admin.admin.resetPin(adminSlot, PIN_S_COUNTER_RESET);
         CardInfo after = adminSlot.getInfo();
         assertEquals(CardState.ACTIVE, after.state());
         assertEquals(CardConstants.PIN_TRY_LIMIT, after.pinTriesRemaining());
+        assertTrue(after.pinChangeRequired(), "PIN quầy đặt lại cũng phải đổi");
         assertEquals("ACTIVE", admin.backend.card(idS).status());
 
         BusCardClient k = cardS.insertInto(kiosk);
+        assertThrows(ServiceException.class, () -> kiosk.profiles.unlock(k, PIN_S_COUNTER_RESET));
+        kiosk.kiosk.changePin(k, PIN_S_COUNTER_RESET, PIN_S_RESET);
         kiosk.profiles.unlock(k, PIN_S_RESET);
         assertEquals(profileP1, kiosk.profiles.workspace().profile(), "profile restored from the backend");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo(), "photo restored from the backend");
@@ -675,7 +691,7 @@ class FullScenarioE2ETest {
     @Order(90)
     void f1ReissueMovesTheBalanceAndThePassToTheNewCard() {
         BusCardClient fresh = cardS2.insertInto(admin);
-        IssueResult r = admin.admin.reissue(fresh, idS, idS2, EXPIRY, "Mất thẻ", PIN_S2, at(B, 15, 30));
+        IssueResult r = admin.admin.reissue(fresh, idS, idS2, EXPIRY, "Mất thẻ", PIN_COUNTER, at(B, 15, 30));
         Card c = admin.backend.card(idS2);
         CardInfo chip = fresh.getInfo();
         assertAll("new card S2",
@@ -701,6 +717,7 @@ class FullScenarioE2ETest {
         assertEquals("REPLACED", entry(idS).source());
 
         BusCardClient k = cardS2.insertInto(kiosk);
+        kiosk.kiosk.changePin(k, PIN_COUNTER, PIN_S2);
         kiosk.profiles.unlock(k, PIN_S2);
         assertEquals(editedP1, kiosk.profiles.workspace().profile(), "profile copied to the new card");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo());
@@ -1053,11 +1070,15 @@ class FullScenarioE2ETest {
 
     // ================================================================== hàm hỗ trợ
 
+    /** Phát hành ở quầy với {@link #PIN_COUNTER}, rồi hành khách đổi sang {@code pin} ở máy bán vé như lần dùng đầu. */
     private void issue(SimCard card, String cardId, LocalDate expiry, long passengerId, String pin) {
         BusCardClient c = card.insertInto(admin);
-        IssueResult r = admin.admin.issue(c, cardId, expiry, passengerId, pin);
+        IssueResult r = admin.admin.issue(c, cardId, expiry, passengerId, PIN_COUNTER);
         assertEquals(cardId, r.card().cardId());
         assertEquals(CardState.ACTIVE, c.getInfo().state(), cardId);
+        BusCardClient k = card.insertInto(kiosk);
+        kiosk.kiosk.changePin(k, PIN_COUNTER, pin);
+        assertFalse(k.getInfo().pinChangeRequired(), cardId);
     }
 
     private TapResult tapIn(BusCardClient c, int routeId, int stationId, LocalDateTime when) {

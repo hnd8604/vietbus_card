@@ -416,9 +416,9 @@ class ApduContractTest {
     }
 
     @Test
-    void getInfoIsExactly52Bytes() {
-        assertEquals(52, CardFixture.installed().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
-        assertEquals(52, usedActiveCard().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
+    void getInfoIsExactly53Bytes() {
+        assertEquals(53, CardFixture.installed().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
+        assertEquals(53, usedActiveCard().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
     }
 
     // ------------------------------------------------------------------ đầu vào PERSONALIZE

@@ -263,6 +263,7 @@ class BuyPassAndPinAttestationTest {
     @Test
     void pinAttestationSignsTheMarkedMessage() {
         CardFixture f = CardFixture.activeWithBalance(10_000);
+        f.holderChangesIssuedPin();
         f.client.verifyPin(PIN);
         long counter = f.client.getInfo().txCounter();
         byte[] c = challenge16();
@@ -281,6 +282,7 @@ class BuyPassAndPinAttestationTest {
     @Test
     void pinAttestationFollowsTheCounter() {
         CardFixture f = CardFixture.activeWithBalance(10_000);
+        f.holderChangesIssuedPin();
         f.client.verifyPin(PIN);
         f.tapFlat(FLAT_ROUTE, 1_000, NOW);
         long counter = f.client.getInfo().txCounter();
@@ -292,6 +294,7 @@ class BuyPassAndPinAttestationTest {
     @Test
     void theAttestationSessionEndsOnReselect() {
         CardFixture f = CardFixture.active();
+        f.holderChangesIssuedPin();
         f.client.verifyPin(PIN);
         f.client.attestPin(challenge16());
         f.client.select();
@@ -299,6 +302,32 @@ class BuyPassAndPinAttestationTest {
         f.sim.reset();
         f.client.select();
         expectSw(SECURITY, () -> f.client.attestPin(challenge16()));
+    }
+
+    @Test
+    void theIssuedPinCannotAttestUntilTheHolderChangesIt() {
+        CardFixture f = CardFixture.active();
+        assertTrue(f.client.getInfo().pinChangeRequired());
+        // Xác thực thường (máy quẹt) không phụ thuộc PIN nên vẫn chạy khi PIN chưa đổi.
+        byte[] plain = f.raw(CardConstants.INS_INTERNAL_AUTH, challenge16()).getData();
+        assertTrue(BusCardClient.verifyAuth(f.cardKey, plain, challenge16(), f.cardId, 0, false));
+        f.client.verifyPin(PIN);
+        expectSw(CardConstants.SW_PIN_CHANGE_REQUIRED, () -> f.client.attestPin(challenge16()));
+        f.client.changePin("2468");
+        assertFalse(f.client.getInfo().pinChangeRequired());
+        long counter = f.client.getInfo().txCounter();
+        byte[] sig = f.client.attestPin(challenge16());
+        assertTrue(BusCardClient.verifyAuth(f.cardKey, sig, challenge16(), f.cardId, counter, true));
+    }
+
+    @Test
+    void aPinResetByTheIssuerMustBeChangedAgainBeforeAttesting() {
+        CardFixture f = CardFixture.active();
+        f.holderChangesIssuedPin();
+        f.client.unblockPin(ISSUER, "2468");
+        assertTrue(f.client.getInfo().pinChangeRequired());
+        f.client.verifyPin("2468");
+        expectSw(CardConstants.SW_PIN_CHANGE_REQUIRED, () -> f.client.attestPin(challenge16()));
     }
 
     @Test
@@ -313,6 +342,7 @@ class BuyPassAndPinAttestationTest {
     void anotherCardCannotAttestForThisOne() {
         CardFixture real = CardFixture.active();
         CardFixture other = CardFixture.active("BC2026000002", CARD_EXPIRY);
+        other.holderChangesIssuedPin();
         other.client.verifyPin(PIN);
         byte[] sig = other.client.attestPin(challenge16());
         assertFalse(BusCardClient.verifyAuth(real.cardKey, sig, challenge16(), real.cardId, 0, true));

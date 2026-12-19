@@ -40,7 +40,7 @@ Không cần trình diễn phần 9 thì chỉ cần `./run-all.sh` (Windows: `r
 
 ### 0.3. Dữ liệu seed
 
-Mọi thẻ seed đều có **PIN `123456`**.
+Mọi thẻ seed đều có **PIN `123456`** (seed đã thay hành khách đổi PIN do quầy cấp lần đầu).
 
 | Khe trên giao diện | Mã thẻ | Hành khách | Đối tượng | Tình trạng sau seed |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ Vé tháng liên tuyến 280.000 đ. HSSV giảm 50 % cả vé lượt và vé t
 
 | ID | Thao tác | Kết quả mong đợi | Đạt |
 |---|---|---|---|
-| D-2.1 | **Quản trị thẻ** → cắm *Thẻ ảo Slot 3 (Thẻ trắng mới)* → *Phát hành thẻ mới*: tìm "Hà", chọn **Lê Thu Hà**, Mã thẻ `VB26000003`, Mã PIN ban đầu `111111`, thời hạn 5 năm → **Phát hành và kích hoạt** | Báo thẻ VB26000003 đã sẵn sàng; trạng thái Hoạt động, số dư 0 đ, đối tượng HSSV | [ ] |
+| D-2.1 | **Quản trị thẻ** → cắm *Thẻ ảo Slot 3 (Thẻ trắng mới)* → *Phát hành thẻ mới*: tìm "Hà", chọn **Lê Thu Hà**, Mã thẻ `VB26000003`, Mã PIN ban đầu `111111`, thời hạn 5 năm → **Phát hành và kích hoạt** | Báo thẻ VB26000003 đã sẵn sàng, kèm nhắc hành khách phải đổi PIN lần đầu; trạng thái Hoạt động, số dư 0 đ, đối tượng HSSV; dòng PIN ghi "hành khách chưa đổi PIN do quầy cấp" | [ ] |
 | D-2.2 | **Hàng đợi và APDU** → *Nhật ký APDU* | Thấy chuỗi lệnh phát hành: thẻ tự sinh cặp khóa RSA, gửi khóa công khai cho Backend; **PIN, hồ sơ, ảnh bị che**, không đọc được dạng rõ | [ ] |
 | D-2.3 | Quay lại **Quản trị thẻ**, cắm *Slot 1* (thẻ đã phát hành) → thử phát hành lại với mã `VB99` | Nút **Phát hành và kích hoạt** (và nút cấp lại) bị mờ, không bấm được vì thẻ không phải thẻ trắng; khung *Thẻ đang cắm* vẫn hiện mã VB26000001 | [ ] |
 
@@ -152,10 +152,12 @@ Tab **Máy bán vé**.
 | D-7.1 | Cắm *Slot 1* → *Hồ sơ hành khách* | Chưa nhập PIN thì không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] |
 | D-7.2 | **Nhập PIN để xem hồ sơ** (`123456`) | Hiện hồ sơ Nguyễn Minh Anh và ảnh | [ ] |
 | D-7.3 | Sửa SĐT thành `0912999888` → **Lưu thay đổi** | "Đã lưu hồ sơ lên thẻ và Backend". Rút, cắm lại: hồ sơ lại bị ẩn, nhập PIN thấy SĐT mới | [ ] |
-| D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) → **Đổi mã PIN**: `111111` → `222222`, nhập lại `222222` | "Đã đổi mã PIN"; xem hồ sơ bằng `222222` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
+| D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) ở **Máy bán vé** | Cảnh báo "Thẻ đang dùng mã PIN do quầy cấp…"; nạp tiền, mua vé, xem hồ sơ/lịch sử/tài khoản bị mờ, chỉ bấm được **Đổi mã PIN do quầy cấp** | [ ] |
+| D-7.4a | **Đổi mã PIN do quầy cấp**: `111111` → `111111` | "Mã PIN mới phải khác mã PIN cũ"; thẻ vẫn yêu cầu đổi | [ ] |
+| D-7.4b | **Đổi mã PIN do quầy cấp**: `111111` → `222222`, nhập lại `222222` | "Đã đổi mã PIN…"; cảnh báo biến mất, các nút mở lại; xem hồ sơ bằng `222222` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
 | D-7.5 | Rút, cắm lại *Slot 3*. Xem hồ sơ, nhập sai `000000` **5 lần liên tiếp** | Còn 4, 3, 2, 1 lần; lần thứ 5: "Mã PIN đã bị khóa (sai quá 5 lần)". Nhập đúng `222222` cũng bị từ chối | [ ] |
 | D-7.6 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB26000003: Bị khóa (Backend biết ngay) | [ ] |
-| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `333333` | Thẻ về Hoạt động; xem hồ sơ bằng `333333` ở **Máy bán vé** thấy hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
+| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `333333` | Thẻ về Hoạt động. Ở **Máy bán vé**, PIN `333333` do quầy đặt lại nên phải đổi trước (ví dụ `333333` → `444444`); xem hồ sơ bằng `444444` thấy hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
 
 *Ý cần nói:* hồ sơ trên chip được mã hóa AES bằng khóa tạo từ PIN. Không có PIN thì không đọc được, kể cả khi sao chép bộ nhớ thẻ.
 

@@ -24,9 +24,10 @@ public record CardInfo(
         LocalDateTime tripTime,
         long txCounter,
         int pinTriesRemaining,
-        int photoLength) {
+        int photoLength,
+        boolean pinChangeRequired) {
 
-    public static final int LENGTH = 52;
+    public static final int LENGTH = 53;
 
     public static CardInfo parse(byte[] b) {
         if (b.length != LENGTH) {
@@ -60,8 +61,10 @@ public record CardInfo(
         o += 4;
         int tries = b[o++];
         int photoLen = CardCodec.readU16(b, o);
+        o += 2;
+        boolean pinChangeRequired = b[o] != 0;
         return new CardInfo(state, lock, CardIds.toText(id), expiry, category, balance, passType, passRoute,
-                passExpiry, onBoard, tripRoute, tripStation, tripTime, counter, tries, photoLen);
+                passExpiry, onBoard, tripRoute, tripStation, tripTime, counter, tries, photoLen, pinChangeRequired);
     }
 
     /** Hạn thẻ tính cả ngày cuối: thẻ hết hạn hôm nay vẫn dùng được hôm nay. */

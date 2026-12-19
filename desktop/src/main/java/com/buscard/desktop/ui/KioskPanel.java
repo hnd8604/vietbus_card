@@ -50,6 +50,8 @@ public final class KioskPanel extends CardPanel {
 
     private final SmartCardVisualPanel visual = new SmartCardVisualPanel();
     private final JLabel lowBalance = new JLabel("Số dư thấp, vui lòng nạp thêm tiền");
+    private final JLabel pinNotice = new JLabel("<html><div style='width:250px'>Thẻ đang dùng mã PIN do quầy cấp. Hãy đổi mã PIN trước khi "
+            + "nạp tiền, mua vé hay xem thông tin.</div></html>");
     private final JLabel passState = UiTheme.muted("Vé tháng: -");
 
     private final JTextField amount = new JTextField("100000", 12);
@@ -149,7 +151,12 @@ public final class KioskPanel extends CardPanel {
         lowBalance.setForeground(UiTheme.WARNING);
         lowBalance.setFont(UiTheme.font(Font.BOLD, 13));
         lowBalance.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-        for (JComponent c : new JComponent[] {lowBalance, passState, changePin}) {
+        pinNotice.setOpaque(true);
+        pinNotice.setBackground(UiTheme.WARNING_BG);
+        pinNotice.setForeground(UiTheme.WARNING);
+        pinNotice.setFont(UiTheme.font(Font.BOLD, 13));
+        pinNotice.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        for (JComponent c : new JComponent[] {pinNotice, lowBalance, passState, changePin}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
             c.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, c.getPreferredSize().height + 8));
             below.add(c);
@@ -295,10 +302,14 @@ public final class KioskPanel extends CardPanel {
     @Override
     protected void cardChanged(boolean newCard) {
         boolean active = card != null && card.state() == CardState.ACTIVE;
-        topUp.setEnabled(active);
-        buyPass.setEnabled(active);
+        // Thao tác cần PIN chỉ mở khi hành khách đã đổi PIN do quầy cấp.
+        boolean usable = active && !mustChangePin();
+        pinNotice.setVisible(active && mustChangePin());
+        changePin.setText(mustChangePin() ? "Đổi mã PIN do quầy cấp" : "Đổi mã PIN");
+        topUp.setEnabled(usable);
+        buyPass.setEnabled(usable);
         changePin.setEnabled(active);
-        loadHistory.setEnabled(active);
+        loadHistory.setEnabled(usable);
         boolean issued = card != null && card.state() != CardState.INSTALLED;
         lowBalance.setVisible(card != null && KioskService.isLow(card));
         passState.setText("Vé tháng: " + (issued
@@ -314,7 +325,7 @@ public final class KioskPanel extends CardPanel {
             accountPassword.setText("");
             accountAgain.setText("");
         }
-        openAccount.setEnabled(active);
+        openAccount.setEnabled(usable);
         showAccount();
         showWorkspace();
         if (card == null) {
@@ -343,7 +354,7 @@ public final class KioskPanel extends CardPanel {
             f.setEditable(editingProfile);
         }
         boolean active = card != null && card.state() == CardState.ACTIVE;
-        unlock.setEnabled(active && !open);
+        unlock.setEnabled(active && !mustChangePin() && !open);
         loadHistory.setText(open ? "Tải lại lịch sử" : "Nhập PIN để xem lịch sử");
         openAccount.setText(open ? "Xem tài khoản" : "Nhập PIN để mở");
         choosePhoto.setVisible(editingProfile);
@@ -357,6 +368,11 @@ public final class KioskPanel extends CardPanel {
         profileMode.setText(!open ? "Nhập PIN để xem hồ sơ trên thẻ" : editingProfile
                 ? "Đang sửa: sửa xong bấm \"Lưu thay đổi\", hoặc \"Hủy\" để bỏ"
                 : "Đang xem (chỉ đọc). Bấm \"Thay đổi thông tin\" để sửa");
+    }
+
+    /** Thẻ đang cắm còn dùng PIN do quầy cấp (lúc phát hành hoặc khi quầy đặt lại PIN). */
+    private boolean mustChangePin() {
+        return card != null && card.pinChangeRequired();
     }
 
     /** Phạm vi package cho test giao diện. */
@@ -418,8 +434,9 @@ public final class KioskPanel extends CardPanel {
     }
 
     private void onChangePin() {
-        String oldPin = Dialogs.pin(this, "Nhập PIN hiện tại");
-        String newPin = oldPin == null ? null : Dialogs.pin(this, "Nhập PIN mới (4-8 chữ số)");
+        boolean first = mustChangePin();
+        String oldPin = Dialogs.pin(this, first ? "Nhập mã PIN do quầy cấp khi phát hành thẻ" : "Nhập PIN hiện tại");
+        String newPin = oldPin == null ? null : Dialogs.pin(this, "Nhập PIN mới (4-8 chữ số, khác PIN cũ)");
         String again = newPin == null ? null : Dialogs.pin(this, "Nhập lại PIN mới");
         if (again == null) {
             return;
@@ -428,10 +445,15 @@ public final class KioskPanel extends CardPanel {
             Dialogs.error(this, "Hai lần nhập PIN mới không giống nhau");
             return;
         }
+        if (newPin.equals(oldPin)) {
+            Dialogs.error(this, "Mã PIN mới phải khác mã PIN cũ");
+            return;
+        }
         withCard(c -> {
             app.kiosk.changePin(c, oldPin, newPin);
             return null;
-        }, done -> Dialogs.info(this, "Đã đổi mã PIN"));
+        }, done -> Dialogs.info(this, first ? "Đã đổi mã PIN. Từ giờ hãy dùng mã PIN mới cho mọi thao tác."
+                : "Đã đổi mã PIN"));
     }
 
     private void unlockThen(Runnable next) {

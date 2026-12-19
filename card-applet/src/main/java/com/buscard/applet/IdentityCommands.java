@@ -16,7 +16,7 @@ final class IdentityCommands implements AppletConstants {
     /**
      * state(1) lockReason(1) cardId(16) cardExpiry(4) category(1) balance(4) passType(1) passRoute(2)
      * passExpiry(4) onBoard(1) tripRoute(2) tripStation(2) tripTime(6) txCounter(4) pinTries(1) photoLen(2)
-     * = 52 byte.
+     * pinChangeRequired(1) = 53 byte.
      */
     static void getInfo(BusCardApplet a, APDU apdu) {
         byte[] buf = apdu.getBuffer();
@@ -37,6 +37,7 @@ final class IdentityCommands implements AppletConstants {
         o = Util.arrayCopyNonAtomic(a.txCounter, (short) 0, buf, o, (short) 4);
         buf[o++] = a.pin.getTriesRemaining();
         o = Util.setShort(buf, o, a.photoLen);
+        buf[o++] = a.pinChangeRequired ? (byte) 1 : (byte) 0;
         apdu.setOutgoingAndSend((short) 0, o);
     }
 
@@ -49,7 +50,8 @@ final class IdentityCommands implements AppletConstants {
     /**
      * Dữ liệu: chuỗi thử thách của máy đọc (8..32 byte). P1 = 00: chữ ký RSA-SHA256 trên challenge || cardId || txCounter.
      * P1 = 01 (chứng thực PIN): chỉ khi PIN đã được xác minh trong phiên này, chữ ký trên
-     * challenge || cardId || txCounter || 01. Giá trị P1 khác: 6A86.
+     * challenge || cardId || txCounter || 01; PIN còn là PIN do bên phát hành đặt thì bị từ chối
+     * ({@code SW_PIN_CHANGE_REQUIRED}). Giá trị P1 khác: 6A86.
      */
     static void internalAuth(BusCardApplet a, APDU apdu) {
         a.requireState(ST_PERSONALIZED, true);
@@ -60,6 +62,9 @@ final class IdentityCommands implements AppletConstants {
         }
         if (mode == AUTH_PIN && (!a.pin.isValidated() || !a.flags[1])) {
             ISOException.throwIt(ISO7816.SW_SECURITY_STATUS_NOT_SATISFIED);
+        }
+        if (mode == AUTH_PIN && a.pinChangeRequired) {
+            ISOException.throwIt(SW_PIN_CHANGE_REQUIRED);
         }
         short len = BusCardApplet.receive(apdu);
         if (len < 8 || len > 32) {

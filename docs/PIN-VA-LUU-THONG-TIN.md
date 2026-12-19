@@ -19,9 +19,18 @@
 
 **Phạm vi phiên.** Mọi lệnh nhạy cảm (đọc/sửa hồ sơ, ảnh, đổi PIN, mua vé tháng…) đều gọi `requirePin()`. Hàm này yêu cầu cả `pin.isValidated()` lẫn cờ DEK đã mở. Khi rút thẻ hoặc deselect, `clearSession()` xóa trạng thái PIN, DEK, KEK và vùng nhớ tạm. Lệnh quẹt lên/xuống xe (`TAP_IN`/`TAP_OUT`) **không** gọi `requirePin()` để quẹt được nhanh.
 
-**Đổi PIN (`CHANGE_PIN`, 0x21).** Lệnh này cần PIN cũ đã xác thực trong phiên. Thẻ lấy DEK đang mở, rồi trong một giao dịch nguyên tử ghi PIN mới, sinh salt mới và bọc lại **cùng DEK đó** bằng KEK mới. Vì DEK giữ nguyên nên hồ sơ và ảnh không phải mã hóa lại và vẫn đọc được.
+**Đổi PIN (`CHANGE_PIN`, 0x21).** Lệnh này cần PIN cũ đã xác thực trong phiên. **PIN mới phải khác PIN hiện tại**: thẻ suy KEK từ PIN mới với salt hiện tại, mở bọc `wrappedDek` và so với DEK đang mở. Nếu trùng (chỉ PIN hiện tại cho ra đúng DEK), thẻ trả `6A97` và không đổi gì. Cách so này không gọi `pin.check()`, vì gọi với PIN khác sẽ trừ một lượt thử. Nếu khác, thẻ lấy DEK đang mở, rồi trong một giao dịch nguyên tử ghi PIN mới, sinh salt mới, bọc lại **cùng DEK đó** bằng KEK mới và xóa cờ `pinChangeRequired`. Vì DEK giữ nguyên nên hồ sơ và ảnh không phải mã hóa lại và vẫn đọc được.
 
-**Mở khóa PIN (`UNBLOCK_PIN`, 0x22).** Khi bị khóa do sai 5 lần, chỉ lệnh này gỡ được khóa, lệnh mở khóa thường thì không. Lệnh phải **có chữ ký RSA của bên phát hành** (Admin). Thẻ đặt PIN mới và sinh DEK mới. Không có PIN cũ thì không giải được dữ liệu cũ, nên hồ sơ và ảnh bị xóa và Admin ghi lại từ Backend. Sau đó thẻ quay về trạng thái trước khi bị khóa.
+**Bắt buộc đổi PIN lần đầu.** PIN do quầy đặt (lúc `PERSONALIZE` hoặc `UNBLOCK_PIN`) nhân viên đã biết, nên thẻ bật cờ bền `pinChangeRequired` (byte cuối của `GET_INFO`). Khi cờ còn bật:
+
+- Thẻ từ chối chứng thực PIN cho Backend (`INTERNAL_AUTH` P1=01) với `6A98`, nên PIN quầy cấp không mở được phiên chủ thẻ (xem dữ liệu cá nhân, liên kết tài khoản hành khách).
+- Máy bán vé ([KioskPanel](../desktop/src/main/java/com/buscard/desktop/ui/KioskPanel.java)) hiện cảnh báo và khóa nạp tiền, mua vé tháng, xem hồ sơ, lịch sử, tài khoản. Chỉ còn nút *Đổi mã PIN do quầy cấp*. Ở tầng service, [CardVerifier](../desktop/src/main/java/com/buscard/desktop/service/CardVerifier.java) cũng từ chối PIN quầy cấp ở vai trò KIOSK.
+- Quầy (Admin) vẫn dùng PIN đó để hoàn tất phát hành (ghi hồ sơ, chuyển số dư khi cấp lại).
+- Quẹt thẻ lên/xuống xe không cần PIN nên không bị ảnh hưởng.
+
+Đổi PIN thành công thì cờ tắt và máy bán vé mở phiên chủ thẻ ngay. Đặt lại số lần nhập sai (`RESET_PIN_TRIES`) giữ PIN của chủ thẻ nên không bật lại cờ.
+
+**Mở khóa PIN (`UNBLOCK_PIN`, 0x22).** Khi bị khóa do sai 5 lần, chỉ lệnh này gỡ được khóa, lệnh mở khóa thường thì không. Lệnh phải **có chữ ký RSA của bên phát hành** (Admin). Thẻ đặt PIN mới và sinh DEK mới. Không có PIN cũ thì không giải được dữ liệu cũ, nên hồ sơ và ảnh bị xóa và Admin ghi lại từ Backend. Sau đó thẻ quay về trạng thái trước khi bị khóa. PIN mới này cũng do quầy đặt nên hành khách phải đổi lại ở lần dùng tới.
 
 **Đặt lại số lần nhập sai (`RESET_PIN_TRIES`, 0x23).** Dùng khi hành khách vẫn nhớ PIN nhưng đã nhập sai quá số lần (hoặc vài lần). Cũng cần chữ ký bên phát hành (chỉ Admin), payload rỗng. Thẻ đặt bộ đếm về 5 lần, **giữ PIN cũ và DEK**, nên hồ sơ, ảnh vẫn đọc được bằng PIN cũ, không phải ghi lại. Thẻ khóa vì sai PIN quay về trạng thái trước khi khóa; khóa do Admin vẫn giữ. Trên Desktop: tab Quản trị thẻ, nút *Mở khóa PIN (đặt lại số lần nhập sai)*, chỉ bật khi thẻ đã có lần nhập sai.
 

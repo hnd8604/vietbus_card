@@ -39,6 +39,61 @@ class KioskServiceTest extends DesktopTest {
         assertEquals(60_000, server.cards.get("BC01").balance);
     }
 
+    // ------------------------------------------------------------------ đổi PIN do quầy cấp lần đầu
+
+    @Test
+    void theKioskRefusesTheCounterPinUntilThePassengerChangesIt() {
+        BusCardClient card = issuedWithCounterPin("BC01", Category.NORMAL);
+        assertTrue(info().pinChangeRequired(), "quầy vẫn hoàn tất phát hành bằng PIN đã cấp");
+        assertEquals(CardState.ACTIVE, info().state());
+        login("kiosk");
+
+        ServiceException topUp = assertThrows(ServiceException.class,
+                () -> app.kiosk.topUp(card, "50000", ISSUED_PIN, NOW));
+        assertEquals(CardVerifier.PIN_CHANGE_REQUIRED, topUp.getMessage());
+        assertThrows(ServiceException.class, () -> app.profiles.unlock(card, ISSUED_PIN));
+        assertFalse(app.workspace.isOpenFor("BC01"), "hồ sơ không mở bằng PIN quầy cấp");
+        assertFalse(app.backend.hasHolderSession("BC01"));
+        assertEquals(0, info().balance());
+        assertEquals(5, info().pinTriesRemaining(), "PIN đúng nên không tốn lượt thử");
+
+        ServiceException same = assertThrows(ServiceException.class,
+                () -> app.kiosk.changePin(card, ISSUED_PIN, ISSUED_PIN));
+        assertEquals("Mã PIN mới phải khác mã PIN cũ", same.getMessage());
+        assertTrue(info().pinChangeRequired());
+
+        app.kiosk.changePin(card, ISSUED_PIN, PIN);
+        assertFalse(info().pinChangeRequired());
+        assertTrue(app.backend.hasHolderSession("BC01"), "đổi xong là mở phiên chủ thẻ như khi nhập PIN");
+        assertEquals(50_000, app.kiosk.topUp(card, "50000", PIN, NOW).tx().balanceAfter());
+        app.profiles.unlock(card, PIN);
+        assertTrue(app.workspace.isOpenFor("BC01"));
+    }
+
+    @Test
+    void theNewPinMustDifferFromTheOldOneEvenIfTheServiceCheckIsBypassed() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        login("kiosk");
+        assertThrows(ServiceException.class, () -> app.kiosk.changePin(card, PIN, PIN));
+        card.verifyPin(PIN);
+        CardStatusException chip = assertThrows(CardStatusException.class, () -> card.changePin(PIN));
+        assertEquals("Mã PIN mới phải khác mã PIN hiện tại", chip.userMessage());
+        card.select();
+        app.kiosk.verifyPin(card, PIN);
+    }
+
+    @Test
+    void aPinResetAtTheCounterMustBeChangedAgain() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        app.admin.resetPin(card, "2468");
+        assertTrue(info().pinChangeRequired());
+        login("kiosk");
+        assertThrows(ServiceException.class, () -> app.kiosk.verifyPin(card, "2468"));
+        app.kiosk.changePin(card, "2468", "13579");
+        app.kiosk.verifyPin(card, "13579");
+        assertFalse(info().pinChangeRequired());
+    }
+
     @Test
     void badNumbersAreMessagesNotCrashes() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);

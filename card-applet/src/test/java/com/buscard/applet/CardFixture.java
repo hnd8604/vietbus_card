@@ -108,6 +108,18 @@ final class CardFixture {
         return client.tapIn(route, 1, at, minimumBalance, 0, RouteMode.DISTANCE);
     }
 
+    /**
+     * Chủ thẻ đổi PIN do quầy cấp lần đầu. PIN mới phải khác PIN cũ, nên đổi qua một PIN tạm rồi về lại {@link #PIN}
+     * để các test vẫn dùng một PIN. Kết thúc bằng chọn lại applet (đóng phiên PIN).
+     */
+    void holderChangesIssuedPin() {
+        client.verifyPin(PIN);
+        client.changePin("97531");
+        client.changePin(PIN);
+        assertEquals(false, client.getInfo().pinChangeRequired());
+        client.select();
+    }
+
     void blockPin() {
         for (int i = 0; i < CardConstants.PIN_TRY_LIMIT; i++) {
             assertThrows(CardStatusException.class, () -> client.verifyPin("0000"));

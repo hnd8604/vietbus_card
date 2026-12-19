@@ -52,17 +52,25 @@ final class PinCommands implements AppletConstants {
         a.flags[1] = true;
     }
 
-    /** Cần PIN. Dữ liệu: newPin. Bọc lại DEK hiện có bằng PIN mới; hồ sơ vẫn đọc được. */
+    /**
+     * Cần PIN. Dữ liệu: newPin. Bọc lại DEK hiện có bằng PIN mới; hồ sơ vẫn đọc được. PIN mới trùng PIN hiện tại
+     * bị từ chối ({@code SW_PIN_UNCHANGED}) mà không đổi gì trên thẻ. Đổi thành công thì xóa cờ phải đổi PIN.
+     */
     static void changePin(BusCardApplet a, APDU apdu) {
         a.requirePin();
         byte[] buf = apdu.getBuffer();
         short len = BusCardApplet.receive(apdu);
         checkPinLength(len);
         a.dek.getKey(a.scratch, S_KEY);
+        if (sameAsCurrentPin(a, buf, ISO7816.OFFSET_CDATA, len)) {
+            Util.arrayFillNonAtomic(a.scratch, S_DIGEST, S_AMOUNT, (byte) 0);
+            ISOException.throwIt(SW_PIN_UNCHANGED);
+        }
         JCSystem.beginTransaction();
         a.pin.update(buf, ISO7816.OFFSET_CDATA, (byte) len);
         a.rng.generateData(a.pinSalt, (short) 0, (short) 16);
         wrapDek(a, buf, ISO7816.OFFSET_CDATA, len);
+        a.pinChangeRequired = false;
         JCSystem.commitTransaction();
         Util.arrayFillNonAtomic(a.scratch, S_DIGEST, S_AMOUNT, (byte) 0);
         // pin.update() xóa cờ đã xác thực; giữ phiên ở trạng thái mở cho chủ thẻ.
@@ -112,7 +120,10 @@ final class PinCommands implements AppletConstants {
         JCSystem.commitTransaction();
     }
 
-    /** PIN mới, salt mới, DEK ngẫu nhiên mới; xóa dữ liệu đã mã hóa. */
+    /**
+     * PIN mới, salt mới, DEK ngẫu nhiên mới; xóa dữ liệu đã mã hóa. PIN này do bên phát hành đặt nên chủ thẻ phải
+     * đổi nó trước khi dùng.
+     */
     static void resetPinAndDataKey(BusCardApplet a, byte[] pinBuf, short pinOff, short pinLen) {
         checkPinLength(pinLen);
         a.pin.update(pinBuf, pinOff, (byte) pinLen);
@@ -122,6 +133,7 @@ final class PinCommands implements AppletConstants {
         Util.arrayFillNonAtomic(a.scratch, S_DIGEST, S_AMOUNT, (byte) 0);
         a.profileLen = 0;
         a.photoLen = 0;
+        a.pinChangeRequired = true;
         a.flags[1] = false;
     }
 
@@ -129,6 +141,20 @@ final class PinCommands implements AppletConstants {
         if (len < PIN_MIN || len > PIN_MAX) {
             ISOException.throwIt(ISO7816.SW_WRONG_DATA);
         }
+    }
+
+    /**
+     * PIN ứng viên có trùng PIN hiện tại không, so mà không gọi {@code pin.check} (lần so sai sẽ trừ số lần thử):
+     * mở bọc {@code wrappedDek} bằng KEK suy từ PIN ứng viên và so với DEK đang mở ở {@code scratch[S_KEY..+16]}.
+     * Chỉ PIN đúng mới cho ra đúng DEK. Dùng {@code scratch[S_DIGEST..S_KEY]} và {@code S_DATA..+16}.
+     */
+    private static boolean sameAsCurrentPin(BusCardApplet a, byte[] pinBuf, short pinOff, short pinLen) {
+        deriveKek(a, pinBuf, pinOff, pinLen);
+        a.aesEcb.init(a.kek, Cipher.MODE_DECRYPT);
+        a.aesEcb.doFinal(a.wrappedDek, (short) 0, (short) 16, a.scratch, S_DATA);
+        boolean same = Util.arrayCompare(a.scratch, S_DATA, a.scratch, S_KEY, (short) 16) == 0;
+        Util.arrayFillNonAtomic(a.scratch, S_DATA, (short) 16, (byte) 0);
+        return same;
     }
 
     /** wrappedDek = AES-ECB(KEK(pin, salt), scratch[S_KEY..+16]). */

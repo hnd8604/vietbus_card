@@ -39,7 +39,8 @@ class ParsingTest {
                 CardCodec.date(LocalDate.of(2030, 12, 31)), new byte[] {(byte) category},
                 CardCodec.amount(0xFFFFFFFFL), new byte[] {(byte) passType}, CardCodec.u16(0xFFFE),
                 CardCodec.date(TODAY), new byte[] {1}, CardCodec.u16(0x8001), CardCodec.u16(0x8002),
-                CardCodec.dateTime(NOW), CardCodec.amount(0x80000000L), new byte[] {5}, CardCodec.u16(8288));
+                CardCodec.dateTime(NOW), CardCodec.amount(0x80000000L), new byte[] {5}, CardCodec.u16(8288),
+                new byte[] {1});
     }
 
     private static byte[] record(int type) {
@@ -53,7 +54,7 @@ class ParsingTest {
     @Test
     void cardInfoReadsEveryFieldAtItsOffset() {
         byte[] b = info(4, 1, 2, 1);
-        assertEquals(52, b.length);
+        assertEquals(53, b.length);
         CardInfo i = CardInfo.parse(b);
         assertEquals(CardState.LOCKED, i.state());
         assertEquals(LockReason.PIN, i.lockReason());
@@ -71,11 +72,12 @@ class ParsingTest {
         assertEquals(0x80000000L, i.txCounter());
         assertEquals(5, i.pinTriesRemaining());
         assertEquals(8288, i.photoLength());
+        assertTrue(i.pinChangeRequired());
     }
 
     @Test
     void aBlankCardParses() {
-        byte[] b = new byte[52];
+        byte[] b = new byte[53];
         b[0] = 1;
         CardInfo i = CardInfo.parse(b);
         assertEquals(CardState.INSTALLED, i.state());
@@ -84,10 +86,11 @@ class ParsingTest {
         assertNull(i.passExpiry());
         assertFalse(i.isExpiredOn(TODAY));
         assertFalse(i.hasValidPass(TODAY));
+        assertFalse(i.pinChangeRequired());
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 1, 51, 53, 256})
+    @ValueSource(ints = {0, 1, 52, 54, 256})
     void cardInfoOfAnotherLengthIsRejected(int len) {
         assertThrows(IllegalArgumentException.class, () -> CardInfo.parse(new byte[len]));
     }

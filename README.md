@@ -135,7 +135,7 @@ Chạy Backend, rồi Desktop, đăng nhập `admin`:
 
 | INS | Lệnh | Điều kiện |
 |---|---|---|
-| 10 | GET_INFO — 52 byte thông tin công khai | — |
+| 10 | GET_INFO — 53 byte thông tin công khai | — |
 | 11 | GET_PUBLIC_KEY | đã cá nhân hóa |
 | 12 | INTERNAL_AUTH — P1=00: ký challenge ‖ cardId ‖ txCounter; P1=01: ký challenge ‖ cardId ‖ txCounter ‖ 01 | đã cá nhân hóa; P1=01 thêm PIN trong phiên |
 | 13 | GET_CHALLENGE — cho 1 lệnh issuer | — |
@@ -156,7 +156,7 @@ Mọi lệnh thay đổi số dư trả về bản ghi 40 byte + chữ ký RSA c
 
 `flags` của TAP_IN / TAP_OUT: bit `0x01` PASS_USED = chính lượt đi này được vé tháng chi trả (không nói gì về chuyến quên quẹt trước đó); bit `0x02` PENALTY = số tiền có cộng phí phạt của chuyến theo chặng bị quên quẹt xuống. Bản ghi BUY_PASS thì `flags` là mã loại vé đã mua (`1` một tuyến, `2` liên tuyến); phía host đọc bằng `TxRecord.purchasedPassType()`, còn `passUsed()` / `penaltyApplied()` luôn `false` với bản ghi mua vé.
 
-Status word riêng: `6A90` không đủ số dư · `6A91` thẻ hết hạn · `6A92` thẻ bị khóa/thu hồi · `6A93` chưa quẹt lên · `6A94` vé tháng sai tuyến · `6A95` vượt hạn mức · `6A96` sai chữ ký issuer · `6A88` thẻ chưa có giao dịch nào · `63Cx` sai PIN còn x lần · `6983` PIN bị khóa.
+Status word riêng: `6A90` không đủ số dư · `6A91` thẻ hết hạn · `6A92` thẻ bị khóa/thu hồi · `6A93` chưa quẹt lên · `6A94` vé tháng sai tuyến · `6A95` vượt hạn mức · `6A96` sai chữ ký issuer · `6A97` PIN mới trùng PIN cũ · `6A98` PIN do quầy cấp chưa đổi · `6A88` thẻ chưa có giao dịch nào · `63Cx` sai PIN còn x lần · `6983` PIN bị khóa.
 
 Quy tắc thẻ:
 - TOP_UP và BUY_PASS cần PIN + chữ ký issuer trên challenge vừa lấy (`GET_CHALLENGE`). Dữ liệu BUY_PASS: `passType(1) route(2) newExpiry(4) price(4) dateTime(6) ‖ chữ ký(128)`. Chữ ký sai hoặc thiếu (chỉ gửi phần payload) ⇒ `6A96`; chưa lấy challenge hoặc challenge đã dùng ⇒ `6985`. Mọi lần thử, kể cả thất bại, đều tiêu challenge; thẻ không đổi. Mục đích ký (ví dụ `TRANSFER`) đi theo `IssuerAuthority` truyền vào `BusCardClient.topUp` / `buyPass`.

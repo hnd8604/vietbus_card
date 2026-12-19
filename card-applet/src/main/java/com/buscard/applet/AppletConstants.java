@@ -46,6 +46,10 @@ interface AppletConstants {
     short SW_PIN_TRIES_BASE = (short) 0x63C0;
     /** GET_LAST_TX trên thẻ chưa thực hiện giao dịch nào. */
     short SW_NO_RECORD = (short) 0x6A88;
+    /** CHANGE_PIN với PIN mới trùng PIN hiện tại. */
+    short SW_PIN_UNCHANGED = (short) 0x6A97;
+    /** PIN do bên phát hành đặt chưa được chủ thẻ đổi: chưa thể chứng thực PIN cho Backend. */
+    short SW_PIN_CHANGE_REQUIRED = (short) 0x6A98;
 
     // ---------------------------------------------------------------- trạng thái thẻ
     byte ST_INSTALLED = 1;

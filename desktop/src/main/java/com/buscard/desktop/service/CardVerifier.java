@@ -119,8 +119,25 @@ public class CardVerifier {
         };
     }
 
-    /** Xác minh PIN; khi việc đó khóa thẻ, backend được báo ngay. */
+    /** Thông báo khi máy bán vé gặp thẻ còn dùng PIN do quầy cấp. */
+    public static final String PIN_CHANGE_REQUIRED = "Thẻ đang dùng mã PIN do quầy cấp. Vì an toàn, hành khách phải "
+            + "đổi mã PIN (bấm \"Đổi mã PIN\") trước khi nạp tiền, mua vé hay xem thông tin.";
+
+    /**
+     * Xác minh PIN; khi việc đó khóa thẻ, backend được báo ngay. Ở máy bán vé, PIN do quầy cấp (phát hành hoặc đặt
+     * lại PIN) chưa được hành khách đổi thì bị từ chối: chỉ dùng được để đổi PIN qua {@link #verifyPinToChangeIt}.
+     * Quầy (admin) vẫn dùng PIN đó để hoàn tất phát hành.
+     */
     public void verifyPin(BusCardClient client, String pin) {
+        verifyPin(client, pin, true);
+    }
+
+    /** Xác minh PIN hiện tại, kể cả PIN do quầy cấp, chỉ để đổi nó ngay sau đó. */
+    public void verifyPinToChangeIt(BusCardClient client, String pin) {
+        verifyPin(client, pin, false);
+    }
+
+    private void verifyPin(BusCardClient client, String pin, boolean requireOwnPin) {
         Inputs.pin(pin);
         try {
             client.verifyPin(pin);
@@ -130,10 +147,30 @@ public class CardVerifier {
             }
             throw e;
         }
-        try {
-            if (isKiosk()) {
-                ensureHolderSession(client, client.getInfo().cardId());
+        if (!isKiosk()) {
+            return;
+        }
+        CardInfo info = client.getInfo();
+        if (info.pinChangeRequired()) {
+            // Thẻ không chứng thực PIN do quầy cấp cho Backend, nên chưa mở phiên chủ thẻ.
+            if (requireOwnPin) {
+                throw new ServiceException(PIN_CHANGE_REQUIRED);
             }
+            return;
+        }
+        openHolderSession(client, info.cardId());
+    }
+
+    /** Ở máy bán vé, sau khi PIN của chủ thẻ đã được xác minh hoặc vừa đổi: mở phiên chủ thẻ nếu Backend trả lời. */
+    public void openHolderSession(BusCardClient client) {
+        if (isKiosk()) {
+            openHolderSession(client, client.getInfo().cardId());
+        }
+    }
+
+    private void openHolderSession(BusCardClient client, String cardId) {
+        try {
+            ensureHolderSession(client, cardId);
         } catch (BackendException e) {
             // Ngoại tuyến: các lần đọc cần nó sẽ hỏi lại.
         }

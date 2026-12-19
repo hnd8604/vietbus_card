@@ -203,7 +203,7 @@ class PinAndProfileTest {
     // ------------------------------------------------------------------ đổi PIN
 
     @ParameterizedTest
-    @ValueSource(strings = {"4321", "87654321", "123456"})
+    @ValueSource(strings = {"4321", "87654321", "654321"})
     void changePinAcceptsBoundaryLengthsAndKeepsTheData(String newPin) {
         byte[] photo = randomBytes(1_000);
         f.client.verifyPin(PIN);
@@ -233,6 +233,52 @@ class PinAndProfileTest {
         f.client.select();
         f.client.verifyPin(PIN);
         assertEquals(CardFixture.profile(), f.client.readProfile());
+    }
+
+    @Test
+    void theNewPinMustDifferFromTheCurrentOneAndARefusalChangesNothing() {
+        f.client.verifyPin(PIN);
+        f.client.updateProfile(CardFixture.profile());
+        byte[] before = f.snapshot();
+        expectSw(CardConstants.SW_PIN_UNCHANGED, () -> f.client.changePin(PIN));
+        assertArrayEquals(before, f.snapshot(), "PIN, số lần thử và cờ phải đổi PIN giữ nguyên");
+        assertTrue(f.client.getInfo().pinChangeRequired());
+        assertEquals(CardFixture.profile(), f.client.readProfile(), "phiên PIN vẫn mở");
+
+        // Áp dụng cho mọi lần đổi, không chỉ lần đầu.
+        f.client.changePin("2468");
+        expectSw(CardConstants.SW_PIN_UNCHANGED, () -> f.client.changePin("2468"));
+        f.client.select();
+        f.client.verifyPin("2468");
+        assertEquals(5, tries());
+        assertEquals(CardFixture.profile(), f.client.readProfile());
+    }
+
+    @Test
+    void aPinThatOnlySharesAPrefixWithTheCurrentOneIsADifferentPin() {
+        f.client.verifyPin(PIN);
+        f.client.changePin(PIN.substring(0, 4));
+        f.client.changePin(PIN + "78");
+        f.client.select();
+        f.client.verifyPin(PIN + "78");
+    }
+
+    @Test
+    void theIssuerSetPinMustBeChangedOnceAndUnblockSetsTheFlagAgain() {
+        assertTrue(f.client.getInfo().pinChangeRequired(), "PIN do quầy cấp khi phát hành");
+        f.client.verifyPin(PIN);
+        assertTrue(f.client.getInfo().pinChangeRequired(), "nhập đúng PIN chưa đủ, phải đổi");
+        f.client.changePin("2468");
+        assertFalse(f.client.getInfo().pinChangeRequired());
+        f.client.select();
+        assertFalse(f.client.getInfo().pinChangeRequired(), "cờ được lưu bền trên thẻ");
+
+        wrongPin(4);
+        f.client.resetPinTries(ISSUER);
+        assertFalse(f.client.getInfo().pinChangeRequired(), "đặt lại số lần sai giữ PIN của chủ thẻ");
+
+        f.client.unblockPin(ISSUER, "1357");
+        assertTrue(f.client.getInfo().pinChangeRequired(), "PIN mới do quầy đặt lại cũng phải đổi");
     }
 
     @Test

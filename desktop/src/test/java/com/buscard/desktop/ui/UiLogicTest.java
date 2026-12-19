@@ -48,6 +48,48 @@ class UiLogicTest {
     }
 
     @Test
+    void sideNavGroupsCollapseAndReopenWhenAnItemIsSelected() {
+        var chosen = new java.util.ArrayList<String>();
+        SideNav nav = new SideNav("VietBus Card", "Quản trị", chosen::add);
+        nav.item("Tổng quan");
+        nav.group("Vận hành");
+        nav.item("Hành khách và thẻ");
+        nav.item("An ninh");
+        nav.group("Dữ liệu");
+        nav.item("Báo cáo");
+        javax.swing.JButton header = findButton(nav, "VẬN HÀNH");
+
+        assertTrue(nav.isExpanded("Hành khách và thẻ"));
+        header.doClick();
+        assertFalse(nav.isExpanded("Hành khách và thẻ"));
+        assertFalse(nav.isExpanded("An ninh"));
+        assertTrue(nav.isExpanded("Báo cáo"), "chỉ nhóm được bấm bị thu gọn");
+        assertTrue(nav.isExpanded("Tổng quan"), "mục ngoài nhóm luôn hiện");
+        assertTrue(chosen.isEmpty(), "bấm tiêu đề nhóm không mở màn hình nào");
+
+        nav.select("An ninh"); // vd. bấm từ Tổng quan
+        assertTrue(nav.isExpanded("Hành khách và thẻ"));
+        header.doClick();
+        header.doClick();
+        assertTrue(nav.isExpanded("An ninh"));
+    }
+
+    private static javax.swing.JButton findButton(java.awt.Container root, String text) {
+        for (java.awt.Component c : root.getComponents()) {
+            if (c instanceof javax.swing.JButton b && text.equals(b.getText())) {
+                return b;
+            }
+            if (c instanceof java.awt.Container k) {
+                javax.swing.JButton found = findButton(k, text);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Test
     void shortMoney() {
         assertEquals("6,9 tr", ReportPanel.shortMoney(6_900_000));
         assertEquals("560 k", ReportPanel.shortMoney(560_000));
@@ -72,7 +114,7 @@ class UiLogicTest {
     private static CardInfo card(boolean onBoard, int tripRoute) {
         return new CardInfo(CardState.ACTIVE, LockReason.NONE, "VB26N00001", LocalDate.now().plusYears(1),
                 Category.NORMAL, 50_000, PassType.NONE, 0, null, onBoard, tripRoute, onBoard ? 8601 : 0,
-                onBoard ? LocalDateTime.now() : null, 3, 5, 0);
+                onBoard ? LocalDateTime.now() : null, 3, 5, 0, false);
     }
 
     private static Route route(int id, RouteMode mode) {

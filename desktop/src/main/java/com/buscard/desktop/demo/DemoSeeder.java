@@ -52,7 +52,10 @@ import javax.imageio.ImageIO;
  */
 public final class DemoSeeder {
 
+    /** PIN hành khách tự đặt ở lần đổi PIN bắt buộc đầu tiên; mọi thẻ seed dùng PIN này. */
     static final String PIN = "123456";
+    /** PIN quầy cấp lúc phát hành, phải khác {@link #PIN} vì PIN mới phải khác PIN cũ. */
+    static final String ISSUED_PIN = "000123";
     /** Mật khẩu chung của các tài khoản hành khách demo (đăng nhập app mobile). */
     static final String PORTAL_PASSWORD = "HanhKhach#1";
     /** Thẻ được mở tài khoản hành khách tại quầy: slot → tên đăng nhập. */
@@ -238,7 +241,11 @@ public final class DemoSeeder {
         PassengerProfile profile = new PassengerProfile(p.name(), p.dob(), p.phone(), p.category());
         long passengerId = admin.admin.savePassenger(null, profile, photo(p.name(), p.category())).id();
         BusCardClient c = r.card.insertInto(admin);
-        admin.admin.issue(c, p.cardId(), p.expiry(), passengerId, PIN);
+        admin.admin.issue(c, p.cardId(), p.expiry(), passengerId, ISSUED_PIN);
+        r.card.eject();
+        // Lần đầu ra máy bán vé, hành khách phải đổi PIN do quầy cấp.
+        c = r.card.insertInto(kiosk);
+        kiosk.kiosk.changePin(c, ISSUED_PIN, PIN);
         r.card.eject();
         System.out.printf("  %-8s %s  %-16s %s%n", p.slot(), p.cardId(), p.name(), p.note());
         return r;

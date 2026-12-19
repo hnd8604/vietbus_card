@@ -237,6 +237,47 @@ class SpecPanelsTest extends SpecSupport {
     }
 
     @Test
+    void kioskAsksForTheFirstPinChangeBeforeAnythingNeedingAPin() {
+        MainPanel m = main(Role.KIOSK);
+        KioskPanel k = m.kiosk();
+        String[] needPin = {"Nạp tiền vào thẻ", "Mua / gia hạn vé tháng", "Nhập PIN để xem hồ sơ",
+            "Nhập PIN để xem lịch sử", "Nhập PIN để mở"};
+        BusCardClient card = issuedWithCounterPin("BC01", Category.NORMAL);
+        app.slots.refreshCardInfo();
+        settle();
+        for (String b : needPin) {
+            assertFalse(enabled(k, b), "PIN quầy cấp chưa đổi: " + b);
+        }
+        assertTrue(enabled(k, "Đổi mã PIN do quầy cấp"));
+        assertTrue(onEdt(() -> visibleLabel(k, "mã PIN do quầy cấp")));
+
+        app.kiosk.changePin(card, ISSUED_PIN, PIN);
+        app.slots.refreshCardInfo();
+        settle();
+        for (String b : needPin) {
+            assertTrue(enabled(k, b), "đã đổi PIN: " + b);
+        }
+        assertTrue(enabled(k, "Đổi mã PIN"));
+        assertFalse(onEdt(() -> visibleLabel(k, "mã PIN do quầy cấp")));
+    }
+
+    /** Có nhãn đang hiện (cả nhãn và khung chứa nó trong {@code root}) chứa {@code part}. */
+    private static boolean visibleLabel(Container root, String part) {
+        for (Component c : root.getComponents()) {
+            if (!c.isVisible()) {
+                continue;
+            }
+            if (c instanceof JLabel l && l.getText() != null && l.getText().contains(part)) {
+                return true;
+            }
+            if (c instanceof Container k && visibleLabel(k, part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
     void kioskMoneyButtonsOnlyForAnActiveCard() {
         MainPanel m = main(Role.KIOSK);
         KioskPanel k = m.kiosk();

@@ -333,7 +333,8 @@ public final class AdminCardPanel extends CardPanel {
                 : CardIds.describe(card.cardId()).orElse(" "));
         pinTries.setText(!usable ? " " : card.pinTriesRemaining() == 0
                 ? "PIN bị khóa: đã nhập sai " + CardConstants.PIN_TRY_LIMIT + " lần"
-                : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN");
+                : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN"
+                        + (card.pinChangeRequired() ? " · hành khách chưa đổi PIN do quầy cấp" : ""));
         pinTries.setForeground(wrongPins ? UiTheme.WARNING : UiTheme.TEXT_MUTED);
         if (card == null) {
             visual.clearCard();
@@ -363,7 +364,8 @@ public final class AdminCardPanel extends CardPanel {
         loadPassengers();
         Dialogs.info(this, "Thẻ " + r.card().cardId() + " đã sẵn sàng.\n"
                 + CardIds.describe(r.card().cardId()).map(d -> d + "\n").orElse("")
-                + String.join("\n", r.steps()));
+                + String.join("\n", r.steps())
+                + "\n\nLần đầu dùng thẻ, hành khách phải đổi mã PIN tại máy bán vé (PIN mới khác PIN quầy cấp).");
     }
 
     /** Lỗi để thẻ ở trạng thái có thể tiếp tục; hãy nói rõ điều đó. */
@@ -471,7 +473,7 @@ public final class AdminCardPanel extends CardPanel {
         if (code != null) {
             act(c -> {
                 app.admin.resetPin(c, code);
-                return "Đã đặt lại PIN và ghi lại hồ sơ";
+                return "Đã đặt lại PIN và ghi lại hồ sơ. Hành khách phải đổi PIN này ở lần dùng tới.";
             });
         }
     }

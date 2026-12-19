@@ -164,12 +164,17 @@ flowchart TD
 
 ### 3.3. Đổi PIN (CHANGE_PIN)
 
-Trên giao diện: *Máy bán vé → Đổi mã PIN*: nhập PIN hiện tại → PIN mới (4–8 chữ số) → nhập lại PIN mới. Desktop kiểm tra hai lần nhập giống nhau, rồi gửi VERIFY_PIN (PIN cũ) và CHANGE_PIN (PIN mới).
+Trên giao diện: *Máy bán vé → Đổi mã PIN*: nhập PIN hiện tại → PIN mới (4–8 chữ số) → nhập lại PIN mới. Desktop kiểm tra hai lần nhập giống nhau và PIN mới khác PIN cũ, rồi gửi VERIFY_PIN (PIN cũ) và CHANGE_PIN (PIN mới).
+
+**Đổi PIN bắt buộc lần đầu.** PIN do quầy đặt khi phát hành (hoặc khi đặt lại PIN) được thẻ đánh dấu `pinChangeRequired`. Máy bán vé hiện cảnh báo, khóa nạp tiền, mua vé, xem hồ sơ, lịch sử, tài khoản cho tới khi hành khách đổi PIN (nút *Đổi mã PIN do quầy cấp*). Thẻ tự từ chối PIN mới trùng PIN hiện tại (`6A97`), và không chứng thực PIN cho Backend (`6A98`) khi PIN chưa đổi.
 
 Trên thẻ, trong **một giao dịch nguyên tử** (`JCSystem.beginTransaction()` … `commitTransaction()`):
 1. Cập nhật `OwnerPIN` bằng PIN mới.
 2. Sinh `salt` mới.
 3. Bọc lại **cùng DEK cũ** bằng khóa sinh từ PIN mới.
+4. Xóa cờ `pinChangeRequired`.
+
+Trước giao dịch, thẻ so PIN mới với PIN hiện tại mà không gọi `pin.check()` (gọi với PIN sai sẽ trừ lượt thử): mở bọc `wrappedDek` bằng khóa sinh từ PIN mới và so với DEK đang mở. Chỉ PIN hiện tại mới ra đúng DEK, nên trùng thì trả `6A97` và không đổi gì.
 
 Vì DEK không đổi nên hồ sơ, ảnh đã mã hóa vẫn đọc được bằng PIN mới mà không phải mã hóa lại. Mất điện giữa chừng thì thẻ quay về PIN cũ, không bao giờ ở trạng thái nửa vời.
 
