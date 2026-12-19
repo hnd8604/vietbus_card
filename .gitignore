@@ -11,7 +11,7 @@ target/
 cards/
 
 # Local embedded H2 database files
-data/
+/data/
 # Copies of data/ and cards/ made by scripts/seed-demo.sh
 backups/
 # Renamed copies made by the manual test script (docs/KICH-BAN-TEST.md)
