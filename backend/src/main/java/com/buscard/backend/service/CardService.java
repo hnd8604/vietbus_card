@@ -51,17 +51,19 @@ public class CardService {
     private final TopUpVoucherService vouchers;
     private final CategoryHistoryService categoryHistory;
     private final AuditService audit;
+    private final PinLockPolicy pinLock;
     private final Clock clock;
 
     public CardService(CardRepository cards, PassengerRepository passengers, BlacklistService blacklist,
                        TopUpVoucherService vouchers, CategoryHistoryService categoryHistory, AuditService audit,
-                       Clock clock) {
+                       PinLockPolicy pinLock, Clock clock) {
         this.cards = cards;
         this.passengers = passengers;
         this.blacklist = blacklist;
         this.vouchers = vouchers;
         this.categoryHistory = categoryHistory;
         this.audit = audit;
+        this.pinLock = pinLock;
         this.clock = clock;
     }
 
@@ -241,7 +243,8 @@ public class CardService {
         }
         return switch (statusOf(c)) {
             case LOCKED -> c.getLockReason() == LockReason.PIN
-                    ? "Nhập sai PIN quá " + CardConstants.PIN_TRY_LIMIT + " lần" : "Thẻ bị khóa trên chip";
+                    ? "Nhập sai PIN quá " + CardConstants.PIN_TRY_LIMIT + " lần; " + pinLock.describe(c)
+                    : "Thẻ bị khóa trên chip";
             case EXPIRED -> "Thẻ hết hạn ngày " + c.getCardExpiry();
             case NOT_ACTIVATED -> "Thẻ chưa kích hoạt";
             case REVOKED -> "Thẻ đã bị thu hồi trên chip";
@@ -382,6 +385,11 @@ public class CardService {
             }
             card.setState(state);
             card.setLockReason(lockReason);
+            if (state == CardState.LOCKED && lockReason == LockReason.PIN) {
+                pinLock.locked(card);
+            } else {
+                pinLock.released(card);
+            }
             boolean admin = CurrentUser.get().is(Role.ADMIN);
             if (admin && cardExpiry != null) {
                 card.setCardExpiry(cardExpiry);

@@ -27,6 +27,8 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
@@ -347,6 +349,50 @@ class SpecPanelsTest extends SpecSupport {
         app.slots.refreshCardInfo();
         settle();
         assertTrue(usable(admin, reset), "thẻ bị khóa vì nhập sai PIN");
+    }
+
+    @Test
+    void theKioskOffersPinUnlockOnlyWhileThePinIsLocked() {
+        MainPanel m = main(Role.KIOSK);
+        Container kiosk = onEdt(() -> m.screen("Máy bán vé"));
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        app.slots.refreshCardInfo();
+        settle();
+        assertFalse(usable(kiosk, "Mở khóa PIN"), "thẻ đang dùng được");
+        for (int i = 0; i < 3; i++) {
+            try {
+                app.kiosk.verifyPin(card, "0000");
+            } catch (RuntimeException expected) {
+                // được tính
+            }
+        }
+        app.slots.refreshCardInfo();
+        settle();
+        assertTrue(usable(kiosk, "Mở khóa PIN"), "thẻ bị khóa vì nhập sai PIN");
+    }
+
+    @Test
+    void theFirstPinIsGeneratedAndCannotBeTyped() {
+        MainPanel m = main(Role.ADMIN);
+        Container admin = onEdt(() -> m.screen("Thẻ đang cắm"));
+        blank("blank");
+        settle();
+        List<JTextField> pins = onEdt(() -> autoPinFields(admin));
+        assertEquals(2, pins.size(), "form phát hành và form thay thẻ");
+        assertTrue(pins.stream().noneMatch(JTextField::isEditable), "PIN không gõ tay được");
+        assertNull(onEdt(() -> first(admin, JPasswordField.class)), "không còn ô nhập PIN");
+    }
+
+    private static List<JTextField> autoPinFields(Container root) {
+        List<JTextField> out = new ArrayList<>();
+        for (Component c : root.getComponents()) {
+            if (c instanceof JTextField f && f.getText().startsWith("Tự sinh: năm")) {
+                out.add(f);
+            } else if (c instanceof Container k) {
+                out.addAll(autoPinFields(k));
+            }
+        }
+        return out;
     }
 
     @Test

@@ -68,6 +68,7 @@ echo "== e2e: backend $url (dữ liệu tạm $work) =="
     --server.address=127.0.0.1 \
     --server.port="$port" \
     "--spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/$e2e_db" \
+    --buscard.pin-lock.waits=3s,1h \
     --buscard.master-key-file="$work/backend/data/master.key"
 ) > "$work/backend.log" 2>&1 &
 backend_pid=$!

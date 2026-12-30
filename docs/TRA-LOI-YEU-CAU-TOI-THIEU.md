@@ -104,7 +104,7 @@ Mô tả chi tiết từng chức năng, thao tác trên giao diện: [CHUC-NANG
 
 ### Trả lời ngắn
 
-PIN được **lưu và kiểm tra trên chip** bằng lớp chuẩn `javacard.framework.OwnerPIN` (3 lần thử, 4–8 chữ số). Không có lệnh nào đọc PIN ra khỏi thẻ. Sai **3 lần liên tiếp** thì thẻ tự chuyển sang trạng thái **LOCKED**, chỉ Admin mở được bằng lệnh có chữ ký của nhà phát hành.
+PIN được **lưu và kiểm tra trên chip** bằng lớp chuẩn `javacard.framework.OwnerPIN` (3 lần thử, 4–8 chữ số). Không có lệnh nào đọc PIN ra khỏi thẻ. Sai **3 lần liên tiếp** thì thẻ tự chuyển sang trạng thái **LOCKED**, chỉ mở được bằng lệnh có chữ ký của nhà phát hành: Admin xin được ngay, máy bán vé chỉ xin được khi hết thời gian chờ (15 phút, 1 giờ, 24 giờ; từ lần khóa liên tiếp thứ tư phải ra quầy).
 
 ### Thông số
 
@@ -124,7 +124,7 @@ Mã nguồn: [PinCommands.java](../card-applet/src/main/java/com/buscard/applet/
 | `20` | VERIFY_PIN (**kiểm tra PIN**) | Máy bán vé | Thẻ PERSONALIZED hoặc ACTIVE |
 | `21` | CHANGE_PIN (**đổi PIN**) | Máy bán vé | Đã nhập đúng PIN trong phiên |
 | `22` | UNBLOCK_PIN (**mở khóa, đặt PIN mới**) | Admin | Có chữ ký của Backend (nhà phát hành) |
-| `23` | RESET_PIN_TRIES (**đặt lại số lần nhập sai, giữ PIN cũ**) | Admin | Có chữ ký của Backend (nhà phát hành) |
+| `23` | RESET_PIN_TRIES (**đặt lại số lần nhập sai, giữ PIN cũ**) | Admin; máy bán vé khi hết thời gian chờ | Có chữ ký của Backend (nhà phát hành) |
 
 Ví dụ APDU kiểm tra PIN `1234`:
 
@@ -137,7 +137,7 @@ Nhận:  90 00   PIN đúng
 
 ### 3.1. Tạo PIN
 
-- Admin vào *Quản trị thẻ*, cắm thẻ trắng, chọn hành khách, nhập **"Mã PIN ban đầu"**, bấm *Phát hành và kích hoạt*.
+- Admin vào *Quản trị thẻ*, cắm thẻ trắng, chọn hành khách, bấm *Phát hành và kích hoạt*. **PIN ban đầu tự sinh** theo mã thẻ, đọc được như mã sinh viên: thẻ `VB26H00042` có PIN `26100042` = năm 2026, đối tượng 1 (HSSV), thẻ thứ 42 của năm.
 - Desktop gửi PERSONALIZE kèm PIN. Thẻ: đặt PIN vào `OwnerPIN`, sinh `salt` 16 byte ngẫu nhiên, sinh khóa dữ liệu DEK ngẫu nhiên và bọc DEK bằng khóa sinh từ PIN (xem mục 4), sinh cặp khóa RSA.
 - Hành khách nhận thẻ rồi **phải** đổi PIN riêng tại máy bán vé: thẻ bật cờ `pinChangeRequired`, khi cờ còn bật máy bán vé không cho nạp tiền, mua vé, xem hồ sơ hay lịch sử. Quẹt xe vẫn được.
 
@@ -178,7 +178,7 @@ Vì DEK không đổi nên hồ sơ, ảnh đã mã hóa vẫn đọc được b
 1. Mỗi lần sai, giao diện báo **"Sai mã PIN, còn x lần thử"**, thanh trên cùng hiện **"PIN còn x/3 lần"**.
 2. Lần sai thứ 3: thẻ ghi `state = LOCKED`, `lockReason = PIN`, `stateBeforeLock = trạng thái cũ` (trong một giao dịch nguyên tử) và trả `6983`. Giao diện báo **"Mã PIN đã bị khóa (sai quá 3 lần)"**; Desktop báo ngay trạng thái lên Backend.
 3. Thẻ LOCKED bị từ chối mọi thao tác: nạp tiền, mua vé, **cả quẹt xe**.
-4. Mở khóa: Admin cắm thẻ, bấm **"Đặt lại PIN, ghi lại hồ sơ"**. Desktop xin Backend ký lệnh UNBLOCK_PIN trên thử thách ngẫu nhiên của thẻ. Thẻ kiểm tra chữ ký rồi đặt PIN mới, salt mới, **DEK mới**, và trở về đúng trạng thái trước khi khóa.
+4. Nhớ PIN: hết thời gian chờ thì bấm **"Mở khóa PIN"** ở máy bán vé, giữ PIN cũ và hồ sơ. Quên PIN: Admin cắm thẻ, bấm **"Đặt lại PIN, ghi lại hồ sơ"**. Desktop xin Backend ký lệnh UNBLOCK_PIN trên thử thách ngẫu nhiên của thẻ. Thẻ kiểm tra chữ ký rồi đặt PIN mới, salt mới, **DEK mới**, và trở về đúng trạng thái trước khi khóa.
 5. Vì không có PIN cũ thì không mở được DEK cũ, hồ sơ và ảnh cũ trên chip bị xóa; Desktop ghi lại từ dữ liệu hành khách ở Backend.
 
 Khóa do PIN và khóa do Admin là hai lý do khác nhau (`lockReason`): Admin "mở khóa" thông thường (SET_STATUS) **không** gỡ được khóa PIN; gỡ khóa PIN cũng không gỡ khóa của Admin.

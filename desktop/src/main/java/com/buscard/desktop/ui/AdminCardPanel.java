@@ -5,6 +5,7 @@ import com.buscard.common.CardConstants;
 import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardIds;
+import com.buscard.common.IssuedPin;
 import com.buscard.desktop.AppContext;
 import com.buscard.desktop.net.Api.Passenger;
 import com.buscard.desktop.net.LocalStorageException;
@@ -12,7 +13,6 @@ import com.buscard.desktop.service.AdminService.IssueResult;
 import com.buscard.desktop.service.Errors;
 import com.buscard.desktop.service.Inputs;
 import com.buscard.desktop.service.Labels;
-import com.buscard.desktop.service.ServiceException;
 import com.formdev.flatlaf.FlatClientProperties;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -34,7 +34,6 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
@@ -46,6 +45,7 @@ import javax.swing.JToggleButton;
 public final class AdminCardPanel extends CardPanel {
 
     private static final String AUTO_ID = "Tự sinh khi phát hành";
+    private static final String AUTO_PIN = "Tự sinh: năm + đối tượng + số thứ tự";
     private static final String NONE = "none";
     private static final String BLANK = "blank";
     private static final String ISSUED = "issued";
@@ -69,15 +69,11 @@ public final class AdminCardPanel extends CardPanel {
     private final JTextField passengerQuery = new JTextField(14);
     private final JComboBox<Passenger> passenger = new JComboBox<>();
     private final JTextField years = new JTextField("5", 4);
-    private final JPasswordField pin = new JPasswordField(10);
-    private final JPasswordField pinAgain = new JPasswordField(10);
     private final JButton issue = UiTheme.primary("Phát hành và kích hoạt", this::onIssue);
 
     private final JTextField oldCardId = new JTextField(14);
     private final JTextField reason = new JTextField(18);
     private final JTextField newYears = new JTextField("5", 4);
-    private final JPasswordField newPin = new JPasswordField(10);
-    private final JPasswordField newPinAgain = new JPasswordField(10);
     private final JButton reissue = UiTheme.primary("Cấp lại thẻ", this::onReissue);
 
     // Thẻ đã phát hành
@@ -97,7 +93,7 @@ public final class AdminCardPanel extends CardPanel {
         super(app);
         this.nav = nav;
         UiTheme.screen(this);
-        draftBanner = UiTheme.banner(new JLabel("Thẻ này phát hành chưa xong. Nhập lại PIN đã đặt để làm tiếp."),
+        draftBanner = UiTheme.banner(new JLabel("Thẻ này phát hành chưa xong. Bấm nút bên cạnh để làm tiếp."),
                 UiTheme.Tone.WARN, resume);
 
         JPanel preview = new JPanel(new BorderLayout(0, 8));
@@ -192,8 +188,8 @@ public final class AdminCardPanel extends CardPanel {
         who.add(UiTheme.row(UiTheme.muted("Chưa có hồ sơ?"), register), BorderLayout.SOUTH);
 
         JPanel newCard = new JPanel(new BorderLayout(0, 10));
-        newCard.add(UiTheme.form("Mã thẻ:", autoId(), "Thời hạn (năm):", years, "Mã PIN ban đầu:", pin,
-                "Nhập lại PIN:", pinAgain), BorderLayout.CENTER);
+        newCard.add(UiTheme.form("Mã thẻ:", autoId(), "Thời hạn (năm):", years, "Mã PIN ban đầu:", autoPin()),
+                BorderLayout.CENTER);
         newCard.add(UiTheme.row(issue, UiTheme.muted("Hành khách phải đổi PIN này ở máy bán vé trong lần dùng "
                 + "đầu tiên")), BorderLayout.SOUTH);
         modeView.add(stack(UiTheme.createSectionCard("1. Chọn hành khách", who),
@@ -201,7 +197,7 @@ public final class AdminCardPanel extends CardPanel {
 
         JPanel replace = new JPanel(new BorderLayout(0, 10));
         replace.add(UiTheme.form("Mã thẻ cũ:", oldCardId, "Lý do:", reason, "Mã thẻ mới:", autoId(),
-                "Thời hạn (năm):", newYears, "Mã PIN thẻ mới:", newPin, "Nhập lại PIN:", newPinAgain),
+                "Thời hạn (năm):", newYears, "Mã PIN ban đầu:", autoPin()),
                 BorderLayout.CENTER);
         replace.add(UiTheme.row(reissue, UiTheme.muted("Thẻ cũ bị vô hiệu; số dư và vé tháng còn hạn chuyển sang "
                 + "thẻ mới")), BorderLayout.SOUTH);
@@ -221,6 +217,16 @@ public final class AdminCardPanel extends CardPanel {
         f.setToolTipText("<html>Mã tự sinh theo thứ tự: VB + năm phát hành + đối tượng + số thứ tự trong năm.<br>"
                 + "T thông thường, H học sinh - sinh viên, C người cao tuổi, K người khuyết tật.<br>"
                 + "Ví dụ VB26H00042: phát hành 2026, HSSV, thẻ thứ 42 của năm.</html>");
+        return f;
+    }
+
+    /** PIN ban đầu sinh theo mã thẻ lúc phát hành ({@link IssuedPin}), nhân viên không gõ tay. */
+    private static JTextField autoPin() {
+        JTextField f = new JTextField(AUTO_PIN, 18);
+        f.setEditable(false);
+        f.setToolTipText("<html>PIN ban đầu 8 số: năm phát hành (2) + đối tượng (1) + số thứ tự trong năm (5).<br>"
+                + "Đối tượng: 0 thông thường, 1 học sinh - sinh viên, 2 người cao tuổi, 3 người khuyết tật.<br>"
+                + "Ví dụ thẻ VB26H00042 có PIN 26100042.</html>");
         return f;
     }
 
@@ -249,7 +255,7 @@ public final class AdminCardPanel extends CardPanel {
         pinBox.add(pinTries, BorderLayout.NORTH);
         pinBox.add(UiTheme.row(resetTries, resetPin), BorderLayout.CENTER);
         resetTries.setToolTipText("Đặt lại số lần nhập sai; hành khách tiếp tục dùng PIN cũ");
-        resetPin.setToolTipText("Đặt PIN mới; hồ sơ và ảnh được ghi lại từ Backend vì chúng mã hóa bằng PIN");
+        resetPin.setToolTipText("Về PIN ban đầu; hồ sơ và ảnh được ghi lại từ Backend vì chúng mã hóa bằng PIN");
 
         JPanel sync = new JPanel(new BorderLayout(0, 8));
         sync.add(UiTheme.muted("Dùng khi chip và Backend lệch nhau, ví dụ thẻ bị khóa ở Backend lúc không cắm."),
@@ -290,7 +296,7 @@ public final class AdminCardPanel extends CardPanel {
         passenger.addItem(p);
         passenger.setSelectedItem(p);
         waiting.setText("Đang chuẩn bị phát hành cho " + p.fullName() + ": hãy cắm một thẻ trắng.");
-        pin.requestFocusInWindow();
+        years.requestFocusInWindow();
         remindBlank();
     }
 
@@ -353,13 +359,11 @@ public final class AdminCardPanel extends CardPanel {
     }
 
     private void showIssued(IssueResult r) {
-        for (JPasswordField f : new JPasswordField[] {pin, pinAgain, newPin, newPinAgain}) {
-            f.setText("");
-        }
         reason.setText("");
         waiting.setText(" ");
         loadPassengers();
-        Dialogs.info(this, "Thẻ " + r.card().cardId() + " đã sẵn sàng.\n"
+        Dialogs.info(this, "Thẻ " + r.card().cardId() + " đã sẵn sàng.\nMã PIN ban đầu: " + r.pin() + "\n("
+                + IssuedPin.describe(r.pin()) + ")\n"
                 + CardIds.describe(r.card().cardId()).map(d -> d + "\n").orElse("")
                 + String.join("\n", r.steps()));
     }
@@ -371,15 +375,6 @@ public final class AdminCardPanel extends CardPanel {
                         ? "\nThẻ giữ nguyên các bước đã làm. Bấm 'Tiếp tục phát hành' để làm tiếp." : "")));
     }
 
-    /** PIN hợp lệ và hai lần nhập khớp nhau. */
-    private static String confirmedPin(JPasswordField first, JPasswordField again) {
-        String code = Inputs.pin(new String(first.getPassword()));
-        if (!code.equals(new String(again.getPassword()))) {
-            throw new ServiceException("Hai lần nhập PIN không khớp");
-        }
-        return code;
-    }
-
     private void onIssue() {
         try {
             Passenger p = (Passenger) passenger.getSelectedItem();
@@ -388,13 +383,12 @@ public final class AdminCardPanel extends CardPanel {
                 return;
             }
             LocalDate expiry = LocalDate.now().plusYears(Inputs.years(years.getText()));
-            String code = confirmedPin(pin, pinAgain);
             if (p.cardIssued() && !Dialogs.confirm(this, p.fullName() + " đã được cấp thẻ " + p.cardId() + " ("
                     + Labels.code(p.cardStatus()) + ").\nThẻ mất hoặc hỏng thì nên dùng 'Thay thẻ mất hoặc hỏng' "
                     + "để chuyển số dư.\nVẫn phát hành thêm một thẻ mới?")) {
                 return;
             }
-            runIssue(c -> app.admin.issue(c, null, expiry, p.id(), code));
+            runIssue(c -> app.admin.issue(c, null, expiry, p.id(), null));
         } catch (RuntimeException e) {
             Dialogs.error(this, Errors.describe(e));
         }
@@ -405,21 +399,26 @@ public final class AdminCardPanel extends CardPanel {
             String old = Inputs.cardId(oldCardId.getText());
             String why = Inputs.reason(reason.getText());
             LocalDate expiry = LocalDate.now().plusYears(Inputs.years(newYears.getText()));
-            String code = confirmedPin(newPin, newPinAgain);
             if (Dialogs.confirm(this, "Thẻ cũ " + old + " sẽ bị vô hiệu vĩnh viễn. Cấp lại sang thẻ mới "
                     + "(mã tự sinh)?")) {
-                runIssue(c -> app.admin.reissue(c, old, null, expiry, why, code, LocalDateTime.now()));
+                runIssue(c -> app.admin.reissue(c, old, null, expiry, why, null, LocalDateTime.now()));
             }
         } catch (RuntimeException e) {
             Dialogs.error(this, Errors.describe(e));
         }
     }
 
+    /** Thẻ còn PIN ban đầu thì suy ra được từ mã thẻ; chỉ hỏi khi chủ thẻ đã đổi. */
     private void onResume() {
-        String code = Dialogs.pin(this, "Nhập PIN đã đặt cho thẻ khi bắt đầu phát hành");
-        if (code != null) {
-            runIssue(c -> app.admin.resume(c, code, LocalDateTime.now()));
+        String code = null;
+        if (!card.pinChangeRequired()) {
+            code = Dialogs.pin(this, "Hành khách đã đổi PIN của thẻ này. Nhập PIN hiện tại để làm tiếp");
+            if (code == null) {
+                return;
+            }
         }
+        String pin = code;
+        runIssue(c -> app.admin.resume(c, pin, LocalDateTime.now()));
     }
 
     private void onRenew() {
@@ -463,14 +462,11 @@ public final class AdminCardPanel extends CardPanel {
     }
 
     private void onResetPin() {
-        String code = Dialogs.confirm(this, "Đặt lại PIN cho thẻ " + card.cardId()
-                + "? Hồ sơ và ảnh trên thẻ sẽ được ghi lại từ Backend.")
-                ? Dialogs.pin(this, "Nhập PIN mới (4-8 chữ số)") : null;
-        if (code != null) {
-            act(c -> {
-                app.admin.resetPin(c, code);
-                return "Đã đặt lại PIN và ghi lại hồ sơ. Hành khách phải đổi PIN này ở máy bán vé trước khi dùng.";
-            });
+        if (Dialogs.confirm(this, "Đặt lại PIN của thẻ " + card.cardId() + " về PIN ban đầu tự sinh theo mã thẻ?\n"
+                + "Hồ sơ và ảnh trên thẻ sẽ được ghi lại từ Backend.")) {
+            withCard(c -> app.admin.resetPin(c, null), pin -> Dialogs.info(this, "Đã đặt lại PIN và ghi lại hồ sơ.\n"
+                    + "Mã PIN: " + pin + "\n(" + IssuedPin.describe(pin) + ")\n"
+                    + "Hành khách phải đổi PIN này ở máy bán vé trước khi dùng."));
         }
     }
 

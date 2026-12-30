@@ -267,6 +267,47 @@ class AdminServiceTest extends DesktopTest {
     }
 
     @Test
+    void aCardIssuedWithoutAPinGetsTheMeaningfulPinOfItsId() {
+        String year = String.format("%02d", TODAY.getYear() % 100);
+        long student = server.addPassenger("Trần Học", Category.STUDENT, PHOTO);
+        IssueResult first = app.admin.issue(blank("slot_1"), null, EXPIRY, student, null);
+        assertEquals("VB" + year + "H00001", first.card().cardId());
+        assertEquals(year + "100001", first.pin());
+        BusCardClient card = app.slots.getClient();
+        card.select();
+        card.verifyPin(first.pin());
+        assertEquals("Trần Học", card.readProfile().fullName());
+        assertTrue(info().pinChangeRequired(), "PIN suy ra được từ mã thẻ nên phải đổi");
+
+        app.kiosk.changePin(card, first.pin(), PIN);
+        assertEquals(first.pin(), app.admin.resetPin(card, null), "đặt lại thì về PIN ban đầu");
+        card.select();
+        card.verifyPin(first.pin());
+        assertEquals("Trần Học", card.readProfile().fullName());
+        assertTrue(info().pinChangeRequired());
+
+        app.slots.eject();
+        IssueResult second = app.admin.reissue(blank("slot_2"), first.card().cardId(), null, EXPIRY, "Thẻ hỏng", null,
+                NOW);
+        assertEquals(year + "100002", second.pin(), "số thứ tự của thẻ mới");
+        app.slots.getClient().verifyPin(second.pin());
+    }
+
+    @Test
+    void anInterruptedIssueResumesWithoutAskingForTheGeneratedPin() {
+        long student = server.addPassenger("Trần Học", Category.STUDENT, PHOTO);
+        BusCardClient card = blank("slot_1");
+        server.failNext("POST /api/issuer/sign", 500); // đứt ở bước kích hoạt
+        assertThrows(BackendException.class, () -> app.admin.issue(card, null, EXPIRY, student, null));
+        assertEquals(CardState.PERSONALIZED, info().state());
+        IssueResult done = app.admin.resume(card, null, NOW);
+        assertEquals("ACTIVE", done.card().status());
+        card.select();
+        card.verifyPin(done.pin());
+        assertEquals("Trần Học", card.readProfile().fullName());
+    }
+
+    @Test
     void reissueWithoutAnIdAlsoGetsTheNextId() {
         oldCardWithPass();
         BusCardClient fresh = blank("slot_2");

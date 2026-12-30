@@ -107,6 +107,15 @@ public class CardEntity {
     @Column(name = "category_pending_on_chip", nullable = false)
     private boolean categoryPendingOnChip;
 
+    /** Lúc backend biết chip đang khóa vì sai PIN; null khi chip không khóa PIN. Mốc tính thời gian chờ. */
+    @Column(name = "pin_locked_at")
+    private Instant pinLockedAt;
+
+    /** Số lần khóa PIN liên tiếp kể từ lần nhập đúng PIN gần nhất; quyết định bậc chờ. */
+    @ColumnDefault("0")
+    @Column(name = "pin_lock_count", nullable = false)
+    private int pinLockCount;
+
     @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
@@ -318,5 +327,21 @@ public class CardEntity {
 
     public void setCategoryPendingOnChip(boolean categoryPendingOnChip) {
         this.categoryPendingOnChip = categoryPendingOnChip;
+    }
+
+    public Instant getPinLockedAt() {
+        return pinLockedAt;
+    }
+
+    public void setPinLockedAt(Instant pinLockedAt) {
+        this.pinLockedAt = pinLockedAt;
+    }
+
+    public int getPinLockCount() {
+        return pinLockCount;
+    }
+
+    public void setPinLockCount(int pinLockCount) {
+        this.pinLockCount = pinLockCount;
     }
 }

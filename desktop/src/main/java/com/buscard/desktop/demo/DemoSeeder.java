@@ -50,8 +50,7 @@ import javax.imageio.ImageIO;
  */
 public final class DemoSeeder {
 
-    /** PIN quầy đặt lúc phát hành; mỗi hành khách đổi sang {@link #PIN} ở máy bán vé. */
-    static final String FIRST_PIN = "123456";
+    /** Mỗi hành khách đổi PIN ban đầu (tự sinh theo mã thẻ) sang PIN này ở máy bán vé. */
     static final String PIN = "246810";
     static final int DAYS = 7;
     /** Thẻ không được nạp thêm ngừng đi xe khi xuống dưới mức này: học sinh vẫn trả được tuyến 01/32, không trả được tuyến 86. */
@@ -227,8 +226,8 @@ public final class DemoSeeder {
         BusCardClient c = r.card.insertInto(admin);
         // Không phát hành được thẻ đã quá hạn: phát hành còn hạn đến hôm nay rồi Admin chỉnh hạn trên chip.
         boolean expired = p.expiry().isBefore(today);
-        admin.admin.issue(c, p.cardId(), expired ? today : p.expiry(), passengerId, FIRST_PIN);
-        kiosk.kiosk.changePin(r.card.insertInto(kiosk), FIRST_PIN, PIN);
+        String firstPin = admin.admin.issue(c, p.cardId(), expired ? today : p.expiry(), passengerId, null).pin();
+        kiosk.kiosk.changePin(r.card.insertInto(kiosk), firstPin, PIN);
         if (expired) {
             c = r.card.insertInto(admin);
             c.updateParams(admin.backend.issuer(), p.category(), p.expiry());

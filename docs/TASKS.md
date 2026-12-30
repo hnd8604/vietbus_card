@@ -67,7 +67,9 @@
 - [x] P5. Khóa thẻ sau 3 lần nhập sai PIN thay vì 5 (`PinAndProfileTest#theThirdWrongPin...`, `KioskServiceTest#thirdWrongPin...`, E2E `f2ChangePinThenThreeWrongPins...`)
 - [x] P6. Bắt đổi PIN do quầy đặt trước khi dùng máy bán vé; PIN mới khác PIN cũ (chip trả `6A97`) và không dễ đoán (`PinAndProfileTest`, `RulesTest`, `KioskServiceTest#issuedPinMustBeChanged...`, `SpecPanelsTest#kioskAsksForAnOwnPin...`, E2E `f2...`)
 - [x] P7. Kiểm tra dữ liệu hành khách và hạn thẻ ở cả Desktop lẫn Backend; hỏi lại khi trùng số điện thoại (`RulesTest`, `InputsTest`, `InputValidationSpecTest`)
-- [ ] P8. Chạy `scripts/e2e.sh` trên PostgreSQL sau P5-P7 (2026-12-30: Docker tắt, mới chạy E2E 25/25 với Backend dùng H2 tạm)
+- [x] P8. E2E trên PostgreSQL sau P5-P9 (2026-12-30: 25/25 PASS với Backend thật trên database tạm trong docker compose; chạy từ bản sao mã nguồn, không qua `scripts/e2e.sh`)
+- [x] P9. PIN ban đầu tự sinh theo mã thẻ, có thứ tự và ý nghĩa như mã sinh viên: năm + đối tượng + số thứ tự (`VB26H00042` → `26100042`), không gõ tay; đặt lại PIN thì về PIN này (`IssuedPinTest`, `AdminServiceTest#aCardIssuedWithoutAPin...`, `#anInterruptedIssueResumes...`, `SpecPanelsTest#theFirstPinIsGenerated...`, E2E `f1IssuedCards...`)
+- [x] P10. Khóa PIN theo thời gian: chủ thẻ tự mở ở máy bán vé sau 15 phút, 1 giờ, 24 giờ; từ lần khóa liên tiếp thứ tư chỉ Admin mở (`PinLockApiTest`, `KioskServiceTest#theHolderUnlocksThePinAfterTheWait...`, `#pinUnlock*`, `SpecPanelsTest#theKioskOffersPinUnlock...`, E2E `f2TheHolderUnlocksThePin...`)
 
 ## Kiểm thử (agent test-writer, viết theo đặc tả)
 - [x] T1. Applet + common: biên, đường từ chối, tính nguyên tử, an toàn giao thức

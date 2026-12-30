@@ -130,8 +130,8 @@ Không xóa `pending_tx_queue.json` khi còn giao dịch chưa đồng bộ. Th�
 
 1. Chạy Backend, rồi Desktop, đăng nhập `admin`.
 2. Tab **Hành khách và thẻ** → thêm hành khách (có ảnh, chọn đối tượng).
-3. Cắm **Thẻ ảo Slot 1** (thẻ trắng) → tab **Quản trị thẻ** → chọn hành khách, nhập mã thẻ, PIN → **Phát hành và kích hoạt**.
-4. Tab **Máy bán vé** → **Đổi PIN ngay** (PIN do quầy đặt phải đổi trước) → nạp 100.000 đ (nhập PIN mới).
+3. Cắm **Thẻ ảo Slot 1** (thẻ trắng) → tab **Quản trị thẻ** → chọn hành khách → **Phát hành và kích hoạt**, ghi lại PIN ban đầu hiện trong thông báo.
+4. Tab **Máy bán vé** → **Đổi PIN ngay** (PIN ban đầu phải đổi trước) → nạp 100.000 đ (nhập PIN mới).
 5. Tab **Máy quẹt trên xe** → chọn tuyến 01 (đồng giá, 7.000 đ) → quẹt lên: số dư giảm ngay.
 6. Chọn tuyến 86 (theo chặng) → quẹt lên tại Ga Hà Nội → đổi trạm sang Âu Cơ → quẹt xuống: trừ 5.000 + 3 × 2.500 = 12.500 đ.
 7. **Máy bán vé** → mua vé tháng tuyến 01 → quay lại máy quẹt tuyến 01: quẹt không trừ tiền.

@@ -260,13 +260,16 @@ class FullScenarioE2ETest {
                 .anyMatch(x -> x.id() == p));
 
         BusCardClient c = cardAuto.insertInto(admin);
-        IssueResult r = admin.admin.issue(c, null, EXPIRY, p, FIRST_PIN);
+        IssueResult r = admin.admin.issue(c, null, EXPIRY, p, null);
         String id = r.card().cardId();
         CardIds.Parts parts = CardIds.parse(id).orElseThrow(() -> new AssertionError("mã không tự sinh: " + id));
         assertAll("mã thẻ đọc được như mã sinh viên",
                 () -> assertEquals(T.getYear(), parts.year()),
                 () -> assertEquals(Category.STUDENT, parts.category()),
                 () -> assertEquals(id, c.getInfo().cardId(), "mã được ghi lên chip"),
+                () -> assertEquals(String.format("%02d1%05d", T.getYear() % 100, parts.sequence()), r.pin(),
+                        "PIN ban đầu: năm + đối tượng + số thứ tự"),
+                () -> requireOwnPinFirst(c, r.pin()),
                 () -> assertEquals("ACTIVE", admin.backend.card(id).status()));
         Passenger after = admin.backend.passenger(p);
         assertAll("hành khách biết mình đã được cấp thẻ nào",
@@ -380,6 +383,29 @@ class FullScenarioE2ETest {
         kiosk.profiles.unlock(again, PIN_S_RESET);
         assertEquals(profileP1, kiosk.profiles.workspace().profile(), "hồ sơ không bị xóa");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo(), "ảnh không bị xóa");
+    }
+
+    /** scripts/e2e.sh đặt thời gian chờ lần đầu là 3 giây. */
+    @Test
+    @Order(26)
+    void f2TheHolderUnlocksThePinAtTheKioskAfterTheWait() throws InterruptedException {
+        BusCardClient k = cardS.insertInto(kiosk);
+        for (int i = 0; i < CardConstants.PIN_TRY_LIMIT; i++) {
+            assertThrows(CardStatusException.class, () -> kiosk.kiosk.verifyPin(k, "000000"));
+        }
+        BackendRejectedException early = assertThrows(BackendRejectedException.class, () -> kiosk.kiosk.unlockPin(k));
+        assertEquals(409, early.status());
+        assertEquals(CardState.LOCKED, k.getInfo().state());
+
+        Thread.sleep(3_500);
+        kiosk.kiosk.unlockPin(k);
+        CardInfo after = k.getInfo();
+        assertAll("hết giờ chờ thì chủ thẻ tự mở, giữ PIN cũ",
+                () -> assertEquals(CardState.ACTIVE, after.state()),
+                () -> assertEquals(CardConstants.PIN_TRY_LIMIT, after.pinTriesRemaining()),
+                () -> assertEquals("ACTIVE", admin.backend.card(idS).status()));
+        kiosk.profiles.unlock(k, PIN_S_RESET);
+        assertEquals(profileP1, kiosk.profiles.workspace().profile(), "hồ sơ không bị xóa");
     }
 
     // ================================================================== 3: xem và cập nhật hồ sơ

@@ -68,6 +68,8 @@ public final class FakeBackend implements AutoCloseable {
         public String key;
         public String state = "PERSONALIZED";
         public String lockReason = "NONE";
+        /** Đã hết thời gian chờ: máy bán vé được mở khóa PIN. */
+        public boolean pinWaitOver;
         public String adminStatus = "NORMAL";
         public String category;
         public LocalDate cardExpiry;
@@ -627,10 +629,18 @@ public final class FakeBackend implements AutoCloseable {
                 && Category.of(payload[0]).name().equals(card.category)
                 && card.cardExpiry.equals(CardCodec.readDate(payload, 1));
         if (role.equals("KIOSK") && (ins != CardConstants.INS_TOP_UP && ins != CardConstants.INS_BUY_PASS
-                && !kioskMayUpdate || transfer)
+                && ins != CardConstants.INS_RESET_PIN_TRIES && !kioskMayUpdate || transfer)
                 || role.equals("TERMINAL") && (ins != CardConstants.INS_SET_STATUS
                         || payload[0] != CardState.LOCKED.code || !blacklist.containsKey(cardId))) {
             throw new HttpError(403, "Không đủ quyền");
+        }
+        if (role.equals("KIOSK") && ins == CardConstants.INS_RESET_PIN_TRIES) {
+            if (!card.lockReason.equals("PIN")) {
+                throw new HttpError(403, "Thẻ không khóa do sai PIN");
+            }
+            if (!card.pinWaitOver || !card.adminStatus.equals("NORMAL") || blacklist.containsKey(cardId)) {
+                throw new HttpError(409, "Chưa mở khóa PIN được");
+            }
         }
         boolean disables = ins == CardConstants.INS_SET_STATUS
                 && (payload[0] == CardState.LOCKED.code || payload[0] == CardState.REVOKED.code);

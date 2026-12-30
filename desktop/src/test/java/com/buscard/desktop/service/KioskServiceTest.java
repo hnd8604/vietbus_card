@@ -14,6 +14,7 @@ import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
 import com.buscard.common.CardStatusException;
 import com.buscard.common.PassengerProfile;
+import com.buscard.desktop.net.BackendRejectedException;
 import com.buscard.desktop.service.KioskService.PassPlan;
 import com.buscard.desktop.service.KioskService.WalletResult;
 import com.buscard.desktop.service.TransactionService.Status;
@@ -338,6 +339,61 @@ class KioskServiceTest extends DesktopTest {
         }
         assertEquals(LockReason.PIN, info().lockReason());
         assertEquals("LOCKED", server.cards.get("BC01").state);
+    }
+
+    private void lockByWrongPins(BusCardClient card) {
+        for (int i = 0; i < 3; i++) {
+            assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
+        }
+        assertEquals(LockReason.PIN, info().lockReason());
+    }
+
+    @Test
+    void theHolderUnlocksThePinAfterTheWaitAndKeepsTheOldPinAndProfile() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 50_000, PHOTO_A);
+        login("kiosk");
+        app.kiosk.verifyPin(card, PIN);
+        lockByWrongPins(card);
+        var early = assertThrows(BackendRejectedException.class, () -> app.kiosk.unlockPin(card));
+        assertEquals(409, early.status());
+        assertEquals(CardState.LOCKED, info().state(), "chưa hết giờ chờ thì thẻ vẫn khóa");
+
+        server.cards.get("BC01").pinWaitOver = true;
+        app.kiosk.unlockPin(card);
+        assertEquals(CardState.ACTIVE, info().state());
+        assertEquals(3, info().pinTriesRemaining());
+        assertEquals("ACTIVE", server.cards.get("BC01").state);
+        assertFalse(app.backend.hasHolderSession("BC01"), "phải chứng minh lại PIN sau khi mở khóa");
+        app.profiles.unlock(card, PIN);
+        assertTrue(app.backend.hasHolderSession("BC01"));
+        assertArrayEquals(PHOTO_A, app.workspace.photo());
+        assertEquals(50_000, info().balance());
+    }
+
+    @Test
+    void pinUnlockNeedsTheBackendAndAPinLock() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        login("kiosk");
+        assertThrows(ServiceException.class, () -> app.kiosk.unlockPin(card), "thẻ không khóa");
+        lockByWrongPins(card);
+        server.cards.get("BC01").pinWaitOver = true;
+        server.setDown(true);
+        assertThrows(ServiceException.class, () -> app.kiosk.unlockPin(card));
+        assertEquals(CardState.LOCKED, info().state());
+        server.setDown(false);
+        app.kiosk.unlockPin(card);
+        assertEquals(CardState.ACTIVE, info().state());
+    }
+
+    @Test
+    void pinUnlockDoesNotBypassAnAdminLock() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        lockByWrongPins(card);
+        app.admin.lock("BC01", "nghi gian lận");
+        server.cards.get("BC01").pinWaitOver = true;
+        login("kiosk");
+        assertThrows(BackendRejectedException.class, () -> app.kiosk.unlockPin(card));
+        assertEquals(CardState.LOCKED, info().state());
     }
 
     @Test

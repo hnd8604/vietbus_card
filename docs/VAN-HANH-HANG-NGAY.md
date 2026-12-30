@@ -19,7 +19,7 @@ Hệ thống hoạt động giống sự kết hợp giữa **thẻ chip trả t
 ## 1. Hành khách (Người đi xe buýt)
 
 ### Trước khi đi xe (làm tại quầy / Máy bán vé)
-- **Nhận thẻ lần đầu:** Đăng ký thông tin cá nhân và đối tượng ưu tiên (Thường, Học sinh/Sinh viên giảm 50%, Người cao tuổi / Người khuyết tật miễn phí) với Admin để được cấp thẻ chip và mã PIN ban đầu. Đổi ngay PIN này ở máy bán vé: chưa đổi thì chỉ quẹt xe được, chưa nạp tiền hay mua vé được.
+- **Nhận thẻ lần đầu:** Đăng ký thông tin cá nhân và đối tượng ưu tiên (Thường, Học sinh/Sinh viên giảm 50%, Người cao tuổi / Người khuyết tật miễn phí) với Admin để được cấp thẻ chip và mã PIN ban đầu (tự sinh: năm + đối tượng + số thứ tự). Đổi ngay PIN này ở máy bán vé: chưa đổi thì chỉ quẹt xe được, chưa nạp tiền hay mua vé được.
 - **Chuẩn bị tiền hoặc vé tháng:**
   - Nếu đi ít: nạp tiền vào ví trên thẻ để trả theo từng lượt.
   - Nếu đi thường xuyên: mua **vé tháng 1 tuyến** (chỉ đi miễn phí trên tuyến đó) hoặc **vé tháng liên tuyến** (đi mọi tuyến).
@@ -56,7 +56,7 @@ Làm việc tại bến xe hoặc điểm bán vé trên màn hình **Máy bán 
 Quản lý toàn bộ vòng đời thẻ, cấu hình tuyến và đối soát dữ liệu:
 - **Phát hành & xử lý sự cố thẻ (`Hành khách và thẻ`, `Thẻ đang cắm`):**
   - Tạo hồ sơ hành khách và phát hành thẻ mới từ thẻ trắng.
-  - **Đặt lại PIN:** Khi khách nhập sai PIN 3 lần khiến thẻ bị khóa, Admin mở khóa, đặt PIN mới và ghi lại hồ sơ lên thẻ. Khách phải đổi PIN này ở máy bán vé trước khi nạp tiền hay mua vé.
+  - **Đặt lại PIN:** Khách nhập sai PIN 3 lần nhưng còn nhớ PIN thì tự bấm *Mở khóa PIN* ở máy bán vé khi hết thời gian chờ (15 phút, 1 giờ, 24 giờ). Khách quên PIN hoặc bị khóa lần thứ tư liên tiếp thì ra quầy, Admin đặt lại về PIN ban đầu và ghi lại hồ sơ lên thẻ. Khách phải đổi PIN này ở máy bán vé trước khi nạp tiền hay mua vé.
   - **Khóa thẻ / Cấp lại thẻ:** Khi khách báo mất hoặc nghi lộ/sao chép thẻ, Admin khóa thẻ cũ (đưa vào **Danh sách đen**) và cấp lại thẻ mới (chuyển số dư và vé tháng còn hạn sang thẻ mới).
 - **Cấu hình tuyến & giá vé (`Tuyến và giá`):** Thêm/sửa tuyến xe, thứ tự trạm, giá vé lượt (đồng giá hoặc theo chặng) và giá vé tháng.
 - **Giám sát, báo cáo & đồng bộ (`Tổng quan`, `Báo cáo`, `Chuyến đi`, `An ninh`, `Hàng đợi và APDU`):**

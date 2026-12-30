@@ -3,6 +3,7 @@ package com.buscard.desktop.service;
 import com.buscard.common.BusCardClient;
 import com.buscard.common.CardConstants;
 import com.buscard.common.CardConstants.CardState;
+import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
 import com.buscard.common.CardInfo;
 import com.buscard.common.CardStatusException;
@@ -142,6 +143,32 @@ public class KioskService {
         Inputs.ownPin(oldPin, newPin);
         verifier.verifyPin(client, oldPin);
         client.changePin(newPin);
+    }
+
+    public static boolean isPinLocked(CardInfo info) {
+        return info.state() == CardState.LOCKED && info.lockReason() == LockReason.PIN;
+    }
+
+    /**
+     * Chủ thẻ tự mở khóa PIN khi đã hết thời gian chờ; PIN cũ, hồ sơ và ảnh giữ nguyên. Backend quyết định đã hết giờ
+     * chưa (chip không có đồng hồ, giờ của máy này không được tin) và từ chối kèm giờ mở khóa nếu còn sớm.
+     */
+    public void unlockPin(BusCardClient client) {
+        CardInfo info = client.getInfo();
+        if (!isPinLocked(info)) {
+            throw new ServiceException("Thẻ không bị khóa do nhập sai PIN");
+        }
+        Check check = verifier.check(client, info);
+        if (!check.online()) {
+            throw new ServiceException("Mở khóa PIN cần kết nối Backend");
+        }
+        if (!check.genuine()) {
+            throw new ServiceException(check.message());
+        }
+        backend.syncCard(info); // thẻ bị khóa lúc ngoại tuyến: thời gian chờ bắt đầu từ đây
+        client.resetPinTries(backend.issuer());
+        backend.clearHolderSession(); // phải nhập đúng PIN lần nữa, và lần đó đưa thời gian chờ về bậc đầu
+        backend.syncCard(client.getInfo());
     }
 
     /** Thẻ đang dùng PIN do quầy đặt thì phải đổi PIN trước mọi thao tác cần PIN. */

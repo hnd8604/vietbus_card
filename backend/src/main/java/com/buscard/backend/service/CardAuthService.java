@@ -51,16 +51,18 @@ public class CardAuthService {
     private final HolderSessionRepository sessions;
     private final BlacklistService blacklist;
     private final AuditService audit;
+    private final PinLockPolicy pinLock;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public CardAuthService(CardRepository cards, CardChallengeRepository challenges, HolderSessionRepository sessions,
-                           BlacklistService blacklist, AuditService audit, Clock clock) {
+                           BlacklistService blacklist, AuditService audit, PinLockPolicy pinLock, Clock clock) {
         this.cards = cards;
         this.challenges = challenges;
         this.sessions = sessions;
         this.blacklist = blacklist;
         this.audit = audit;
+        this.pinLock = pinLock;
         this.clock = clock;
     }
 
@@ -84,7 +86,7 @@ public class CardAuthService {
                                            long txCounter) {
         return audit.audited("HOLDER_SESSION", cardId, (String) null, () -> {
             byte[] challenge = consume(cardId, challengeBase64, HttpStatus.UNPROCESSABLE_ENTITY);
-            CardEntity card = cards.findById(cardId).orElseThrow(
+            CardEntity card = cards.findForUpdate(cardId).orElseThrow(
                     () -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thẻ: " + cardId));
             if (!signedByCard(card, challenge, signatureBase64, txCounter, true)) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Thẻ không chứng minh được đã nhập đúng PIN");
@@ -93,6 +95,7 @@ public class CardAuthService {
                 throw new ApiException(HttpStatus.CONFLICT, 
                         "Bộ đếm của thẻ thấp hơn giao dịch đã đối soát (thẻ quay lui)");
             }
+            pinLock.cleared(card);
             byte[] raw = new byte[32];
             random.nextBytes(raw);
             String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);

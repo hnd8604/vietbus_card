@@ -40,7 +40,7 @@ Không cần trình diễn phần 9 thì chỉ cần `./run-all.sh` (Windows: `r
 
 ### 0.3. Dữ liệu seed
 
-Mọi thẻ seed đều có **PIN `246810`** (quầy phát hành với `123456`, hành khách đã đổi lần đầu ở máy bán vé).
+Mọi thẻ seed đều có **PIN `246810`** (hành khách đã đổi từ PIN ban đầu ở máy bán vé).
 
 | Khe trên giao diện | Mã thẻ | Hành khách | Đối tượng | Tình trạng sau seed |
 |---|---|---|---|---|
@@ -88,9 +88,9 @@ Vé tháng liên tuyến 280.000 đ. HSSV giảm 50 % cả vé lượt và vé t
 
 | ID | Thao tác | Kết quả mong đợi | Đạt |
 |---|---|---|---|
-| D-2.1 | **Quản trị thẻ** → cắm *Thẻ ảo Slot 3 (Thẻ trắng mới)* → *Phát hành thẻ mới*: tìm "Hà", chọn **Lê Thu Hà**, Mã thẻ `VB26000003`, Mã PIN ban đầu `111111`, thời hạn 5 năm → **Phát hành và kích hoạt** | Báo thẻ VB26000003 đã sẵn sàng; trạng thái Hoạt động, số dư 0 đ, đối tượng HSSV | [ ] |
+| D-2.1 | **Quản trị thẻ** → cắm *Thẻ ảo Slot 3 (Thẻ trắng mới)* → *Phát hành thẻ mới*: tìm "Hà", chọn **Lê Thu Hà**, mã thẻ và PIN tự sinh, thời hạn 5 năm → **Phát hành và kích hoạt** | Báo thẻ **VB26H00001** đã sẵn sàng, PIN ban đầu **`26100001`** = năm 2026, đối tượng 1 (HSSV), thẻ thứ 1 của năm (seed lại và demo trong năm 2027 thì 2 số đầu là 27); trạng thái Hoạt động, số dư 0 đ, đối tượng HSSV | [ ] |
 | D-2.2 | **Hàng đợi và APDU** → *Nhật ký APDU* | Thấy chuỗi lệnh phát hành: thẻ tự sinh cặp khóa RSA, gửi khóa công khai cho Backend; **PIN, hồ sơ, ảnh bị che**, không đọc được dạng rõ | [ ] |
-| D-2.3 | Quay lại **Quản trị thẻ**, cắm *Slot 1* (thẻ đã phát hành) → thử phát hành lại với mã `VB99` | Nút **Phát hành và kích hoạt** (và nút cấp lại) bị mờ, không bấm được vì thẻ không phải thẻ trắng; khung *Thẻ đang cắm* vẫn hiện mã VB26000001 | [ ] |
+| D-2.3 | Quay lại **Quản trị thẻ**, cắm *Slot 1* (thẻ đã phát hành) → thử phát hành lại | Nút **Phát hành và kích hoạt** (và nút cấp lại) bị mờ, không bấm được vì thẻ không phải thẻ trắng; khung *Thẻ đang cắm* vẫn hiện mã VB26000001 | [ ] |
 
 *Ý cần nói:* khóa riêng RSA sinh ngay trên chip và không bao giờ rời thẻ. Backend chỉ giữ khóa công khai để kiểm chữ ký.
 
@@ -152,10 +152,10 @@ Tab **Máy bán vé**.
 | D-7.1 | Cắm *Slot 1* → *Hồ sơ hành khách* | Chưa nhập PIN thì không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] |
 | D-7.2 | **Nhập PIN để xem hồ sơ** (`246810`) | Hiện hồ sơ Nguyễn Minh Anh và ảnh | [ ] |
 | D-7.3 | Sửa SĐT thành `0912999888` → **Lưu hồ sơ (mã hóa AES trên thẻ)** | "Đã lưu hồ sơ lên thẻ và Backend". Rút, cắm lại: hồ sơ lại bị ẩn, nhập PIN thấy SĐT mới | [ ] |
-| D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) → *Nhập PIN để xem hồ sơ*; máy đòi đổi PIN trước. Thử đổi `111111` → `111111`, rồi `111111` → `222222`, cuối cùng `111111` → `271828` | Lần 1 bị từ chối vì trùng PIN cũ, lần 2 vì dễ đoán, lần 3: "Đã đổi mã PIN". Xem hồ sơ bằng `271828` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
+| D-7.4 | Cắm *Slot 3* (VB26H00001 vừa phát hành) → *Nhập PIN để xem hồ sơ*; máy đòi đổi PIN trước. Thử đổi `26100001` → `26100001`, rồi `26100001` → `222222`, cuối cùng `26100001` → `271828` | Lần 1 bị từ chối vì trùng PIN cũ, lần 2 vì dễ đoán, lần 3: "Đã đổi mã PIN". Xem hồ sơ bằng `271828` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
 | D-7.5 | Rút, cắm lại *Slot 3*. Xem hồ sơ, nhập sai `000000` **3 lần liên tiếp** | Còn 2, 1 lần; lần thứ 3: "Mã PIN đã bị khóa (sai quá 3 lần)". Nhập đúng `271828` cũng bị từ chối | [ ] |
-| D-7.6 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB26000003: Bị khóa (Backend biết ngay) | [ ] |
-| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `333333` | Thẻ về Hoạt động; ở **Máy bán vé** phải đổi `333333` sang PIN riêng (vd. `314159`) rồi mới xem được hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
+| D-7.6 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB26H00001: Bị khóa (Backend biết ngay) | [ ] |
+| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ** | Thẻ về Hoạt động; ở **Máy bán vé** phải đổi PIN ban đầu `26100001` sang PIN riêng (vd. `314159`) rồi mới xem được hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
 
 *Ý cần nói:* hồ sơ trên chip được mã hóa AES bằng khóa tạo từ PIN. Không có PIN thì không đọc được, kể cả khi sao chép bộ nhớ thẻ.
 
@@ -190,7 +190,7 @@ Tab **Hành khách và thẻ** → *Thẻ đã phát hành*.
 | D-10.1 | Chọn VB26000009 → **Khóa**, lý do "Demo khóa". **Máy quẹt**: cắm *demo-09* → quẹt | Quẹt bị **TỪ CHỐI**: thẻ bị khóa | [ ] |
 | D-10.2 | Chọn VB26000009 → **Mở khóa**; quẹt lại *demo-09* | Lên xe bình thường. Nếu chip đã bị khóa ở bước trước: **Quản trị thẻ**, cắm *demo-09* → **Áp trạng thái Backend lên chip** rồi quẹt lại | [ ] |
 | D-10.3 | Chọn VB26000012 (thẻ báo mất của Trịnh Thị Thảo) → **Cấp lại...** | Chuyển sang **Quản trị thẻ**, phần *Cấp lại thẻ mất / hỏng* điền sẵn mã thẻ cũ | [ ] |
-| D-10.4 | Cắm *Thẻ ảo: slot_4* (thẻ trắng), Mã thẻ mới `VB26000015`, PIN `444444` → **Cấp lại, chuyển số dư và vé tháng**, xác nhận | VB26000015 Hoạt động, **số dư bằng số dư của VB26000012** mà Backend đã ghi nhận; hồ sơ Trịnh Thị Thảo được ghi lại | [ ] |
+| D-10.4 | Cắm *Thẻ ảo: slot_4* (thẻ trắng), mã thẻ và PIN tự sinh → **Cấp lại, chuyển số dư và vé tháng**, xác nhận | VB26H00002 Hoạt động, **số dư bằng số dư của VB26000012** mà Backend đã ghi nhận; hồ sơ Trịnh Thị Thảo được ghi lại | [ ] |
 | D-10.5 | **Danh sách đen** → **Làm mới** | VB26000012 nguồn REPLACED | [ ] |
 | D-10.6 | *(tùy chọn)* Chọn VB26000013 → **Thu hồi**, lý do "Demo thu hồi", xác nhận | VB26000013: Đã thu hồi, nguồn REVOKED; không còn Mở khóa cho thẻ này | [ ] |
 
@@ -200,7 +200,7 @@ Tab **Hành khách và thẻ** → *Thẻ đã phát hành*.
 |---|---|---|---|
 | D-11.1 | **Báo cáo** → khoảng ngày = hôm nay → **Xem báo cáo** | Lượt khách và doanh thu hôm nay đã cộng thêm các lượt quẹt trong buổi demo; vé tháng có thêm 160.000 đ (D-5.6); Giao dịch bất thường vẫn 0 | [ ] |
 | D-11.2 | **Nhật ký hệ thống**, từ khóa `VB26000005` | Có mục máy quẹt báo gian lận | [ ] |
-| D-11.3 | **Nhật ký hệ thống**, hôm nay | Có phát hành VB26000003, đặt lại PIN, khóa/mở khóa VB26000009, cấp lại VB26000012 → VB26000015; mỗi mục ghi tài khoản thực hiện | [ ] |
+| D-11.3 | **Nhật ký hệ thống**, hôm nay | Có phát hành VB26H00001, đặt lại PIN, khóa/mở khóa VB26000009, cấp lại VB26000012 → VB26H00002; mỗi mục ghi tài khoản thực hiện | [ ] |
 | D-11.4 | Đăng xuất, đăng nhập `kiosk / kiosk123` | Chỉ thấy **Máy bán vé** và **Hàng đợi và APDU** (phân quyền theo vai trò) | [ ] |
 
 ## 12. Tài khoản nhân viên và tài khoản hành khách (chức năng 1, 11) · 4 phút *(làm cuối, vì thẻ VB26000008 bị báo mất)*

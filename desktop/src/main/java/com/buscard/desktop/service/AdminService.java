@@ -7,6 +7,7 @@ import com.buscard.common.CardConstants.Category;
 import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
 import com.buscard.common.CardInfo;
+import com.buscard.common.IssuedPin;
 import com.buscard.common.PassengerProfile;
 import com.buscard.common.RsaKeys;
 import com.buscard.common.TxRecord;
@@ -32,7 +33,8 @@ import java.util.List;
 public class AdminService {
 
     /** {@code steps}: những gì đã làm, để người vận hành xem. */
-    public record IssueResult(Card card, List<String> steps) {
+    /** {@code pin}: PIN ban đầu của thẻ, để đưa cho hành khách. */
+    public record IssueResult(Card card, List<String> steps, String pin) {
     }
 
     private final BackendClient backend;
@@ -95,10 +97,10 @@ public class AdminService {
     /**
      * Phát hành thẻ đang cắm cho hành khách, hoặc tiếp tục việc đó. {@code cardId} và {@code expiry} chỉ dùng
      * khi chip còn trắng; {@code cardId} null hoặc rỗng thì Backend tự cấp mã theo thứ tự (xem {@code CardIds}).
-     * {@code pin} thành PIN của thẻ trắng và phải khớp khi tiếp tục.
+     * {@code pin} thành PIN của thẻ trắng và phải khớp khi tiếp tục; null thì tự sinh theo mã thẻ ({@link IssuedPin}).
      */
     public IssueResult issue(BusCardClient client, String cardId, LocalDate expiry, long passengerId, String pin) {
-        Inputs.pin(pin);
+        checkGiven(pin);
         List<String> steps = new ArrayList<>();
         Passenger passenger = backend.passenger(passengerId);
         CardInfo info = client.getInfo();
@@ -129,13 +131,26 @@ public class AdminService {
             card = linkPassenger(card.cardId(), passengerId);
             steps.add("Gắn thẻ với hành khách");
         }
-        return finish(client, card, pin, steps);
+        return finish(client, card, pinFor(pin, info.cardId(), info.category()), steps);
     }
 
-    /** Thay {@code oldCardId} bằng thẻ đang cắm, chuyển số dư và vé tháng còn lại, hoặc tiếp tục việc đó. */
+    private static void checkGiven(String pin) {
+        if (pin != null) {
+            Inputs.pin(pin);
+        }
+    }
+
+    private static String pinFor(String given, String cardId, Category category) {
+        return given != null ? given : IssuedPin.of(cardId, category, LocalDate.now().getYear());
+    }
+
+    /**
+     * Thay {@code oldCardId} bằng thẻ đang cắm, chuyển số dư và vé tháng còn lại, hoặc tiếp tục việc đó.
+     * {@code pin} như ở {@link #issue}.
+     */
     public IssueResult reissue(BusCardClient client, String oldCardId, String newCardId, LocalDate expiry,
                                String reason, String pin, LocalDateTime now) {
-        Inputs.pin(pin);
+        checkGiven(pin);
         List<String> steps = new ArrayList<>();
         Card old = backend.card(oldCardId);
         if (old == null) {
@@ -181,11 +196,11 @@ public class AdminService {
         if (!oldCardId.equals(card.replaces())) {
             throw new ServiceException("Thẻ đang cắm không phải thẻ thay thế của " + oldCardId);
         }
-        IssueResult finished = finish(client, card, pin, steps);
-        return new IssueResult(transfer(client, finished.card(), pin, now, steps), steps);
+        IssueResult finished = finish(client, card, pinFor(pin, info.cardId(), info.category()), steps);
+        return new IssueResult(transfer(client, finished.card(), finished.pin(), now, steps), steps, finished.pin());
     }
 
-    /** Tiếp tục bất kỳ lần phát hành nào thẻ đang cắm còn dang dở. */
+    /** Tiếp tục bất kỳ lần phát hành nào thẻ đang cắm còn dang dở. {@code pin} null: thẻ vẫn dùng PIN tự sinh. */
     public IssueResult resume(BusCardClient client, String pin, LocalDateTime now) {
         CardInfo info = client.getInfo();
         IssueDraft draft = draftFor(info);
@@ -229,7 +244,7 @@ public class AdminService {
         }
         var issuerKey = backend.issuerPublicKey();
         cache.saveDraft(draft);
-        client.personalize(draft.cardId(), expiry, category, issuerKey, pin);
+        client.personalize(draft.cardId(), expiry, category, issuerKey, pinFor(pin, draft.cardId(), category));
         steps.add("Cá nhân hóa chip, sinh khóa RSA trên thẻ");
         return client.getInfo();
     }
@@ -248,7 +263,7 @@ public class AdminService {
         }
         cache.saveCard(current);
         cache.removeDraft(info.cardId());
-        return new IssueResult(current, steps);
+        return new IssueResult(current, steps, pin);
     }
 
     /** Chuyển pendingTransfer và transferPass sang chip mới; mỗi thứ được thực hiện tối đa một lần. */
@@ -402,11 +417,12 @@ public class AdminService {
 
     /**
      * Đặt PIN mới. Chip xóa vùng mã hóa, nên nó được ghi lại từ bản ghi ở backend, bản ghi này
-     * được lấy về trước khi đụng đến chip.
+     * được lấy về trước khi đụng đến chip. {@code pin} null thì về PIN ban đầu tự sinh theo mã thẻ. Trả về PIN đã đặt.
      */
-    public void resetPin(BusCardClient client, String newPin) {
-        Inputs.pin(newPin);
+    public String resetPin(BusCardClient client, String pin) {
+        checkGiven(pin);
         CardInfo info = client.getInfo();
+        String newPin = pinFor(pin, info.cardId(), info.category());
         Card card = requireGenuine(client, info).card();
         if (card.passengerId() == null) {
             throw new ServiceException("Thẻ chưa gắn với hành khách nên không có dữ liệu để ghi lại hồ sơ");
@@ -429,6 +445,7 @@ public class AdminService {
                     + ". Dùng chức năng ghi lại hồ sơ.", e);
         }
         backend.syncCard(after);
+        return newPin;
     }
 
     /**

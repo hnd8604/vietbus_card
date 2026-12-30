@@ -1,5 +1,6 @@
 package com.buscard.backend.service;
 
+import com.buscard.backend.domain.AdminStatus;
 import com.buscard.backend.domain.CardEntity;
 import com.buscard.backend.domain.CardStatus;
 import com.buscard.backend.domain.IssuerKeyEntity;
@@ -65,6 +66,7 @@ public class IssuerService {
     private final TopUpVoucherService vouchers;
     private final FareService fares;
     private final AuditService audit;
+    private final PinLockPolicy pinLock;
     private final KeyVault vault;
     private final Clock clock;
 
@@ -73,7 +75,7 @@ public class IssuerService {
 
     public IssuerService(IssuerKeyRepository keyRepository, CardRepository cardRepository, CardService cardService,
                          BlacklistService blacklist, TopUpVoucherService vouchers, FareService fares, AuditService audit,
-                         KeyVault vault, Clock clock) {
+                         PinLockPolicy pinLock, KeyVault vault, Clock clock) {
         this.keyRepository = keyRepository;
         this.cardRepository = cardRepository;
         this.cardService = cardService;
@@ -81,6 +83,7 @@ public class IssuerService {
         this.vouchers = vouchers;
         this.fares = fares;
         this.audit = audit;
+        this.pinLock = pinLock;
         this.vault = vault;
         this.clock = clock;
     }
@@ -160,6 +163,25 @@ public class IssuerService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Thẻ đã " + card.getAdminStatus() + ", chỉ được khóa hoặc thu hồi trên chip");
         }
+        if (ins == CardConstants.INS_RESET_PIN_TRIES || ins == CardConstants.INS_UNBLOCK_PIN) {
+            authorizePinUnlock(card);
+        }
+    }
+
+    /**
+     * Admin xác minh chủ thẻ ở quầy nên mở được ngay. Máy bán vé chỉ mở được khi đã hết giờ chờ, và mỗi lần khóa chỉ
+     * được ký một lần: nếu chip lại báo khóa thì đó là lần khóa mới, chờ lâu hơn.
+     */
+    private void authorizePinUnlock(CardEntity card) {
+        if (!CurrentUser.get().is(Role.KIOSK)) {
+            pinLock.cleared(card);
+            return;
+        }
+        pinLock.requireWaited(card);
+        if (card.getAdminStatus() != AdminStatus.NORMAL || blacklist.contains(card.getCardId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Thẻ đang bị quản trị khóa, vui lòng đến quầy");
+        }
+        pinLock.released(card);
     }
 
     private static void authorizeRole(int ins, boolean transfer) {
@@ -167,7 +189,8 @@ public class IssuerService {
         boolean allowed = switch (user.role()) {
             case ADMIN -> true;
             case KIOSK -> (ins == CardConstants.INS_TOP_UP || ins == CardConstants.INS_BUY_PASS
-                    || ins == CardConstants.INS_UPDATE_PARAMS) && !transfer;
+                    || ins == CardConstants.INS_UPDATE_PARAMS || ins == CardConstants.INS_RESET_PIN_TRIES)
+                    && !transfer;
             case TERMINAL -> ins == CardConstants.INS_SET_STATUS;
             case PASSENGER -> false;
             case null -> false;

@@ -114,14 +114,14 @@ Tắt Backend và Desktop trước khi seed. Script sao lưu database `buscard` 
 | `demo-13` | `VB26000013`, danh sách đen | từ chối thẻ trong danh sách đen |
 | `demo-14` | `VB26000014`, hết hạn hôm qua | từ chối thẻ hết hạn |
 
-Các thẻ `demo-04`..`demo-09` (người cao tuổi, người khuyết tật, vé liên tuyến, tuyến 86 theo chặng...) tạo số liệu cho *Báo cáo* và *Chuyến đi*. Mọi thẻ có PIN `246810` (quầy phát hành với `123456`, hành khách đã đổi lần đầu).
+Các thẻ `demo-04`..`demo-09` (người cao tuổi, người khuyết tật, vé liên tuyến, tuyến 86 theo chặng...) tạo số liệu cho *Báo cáo* và *Chuyến đi*. Mọi thẻ có PIN `246810` (hành khách đã đổi từ PIN ban đầu).
 
 ## Demo nhanh 10 tính năng
 
 Chạy Backend, rồi Desktop, đăng nhập `admin`:
 
 1. **Phát hành & quản lý:** *Hành khách và thẻ* → *Đăng ký hành khách* (có ảnh) → *Phát hành thẻ...*: app chuyển sang *Thẻ đang cắm* với hành khách điền sẵn. Cắm *Thẻ ảo Slot 1* (thẻ trắng) → nhập PIN hai lần → *Phát hành và kích hoạt*. Chọn một thẻ ở *Hành khách và thẻ* để khóa, báo mất (không cần thẻ), thu hồi; *Cấp lại...* mở *Thay thẻ mất hoặc hỏng*, chuyển số dư và vé tháng sang thẻ trắng khác.
-2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. PIN do quầy đặt phải đổi trước khi dùng máy bán vé; PIN mới phải khác PIN cũ và không dễ đoán. Nhập sai 3 lần thì thẻ khóa; mở bằng *Mở khóa PIN* (giữ PIN cũ) hoặc *Đặt lại PIN* ở *Thẻ đang cắm*. Quẹt thẻ không hỏi PIN.
+2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. PIN ban đầu tự sinh theo mã thẻ (thẻ `VB26H00042` có PIN `26100042`: năm + đối tượng + số thứ tự) và phải đổi trước khi dùng máy bán vé; PIN mới phải khác PIN cũ và không dễ đoán. Nhập sai 3 lần thì thẻ khóa: hết 15 phút (lần sau 1 giờ, rồi 24 giờ, rồi phải ra quầy) tự bấm *Mở khóa PIN* ở *Máy bán vé*; Admin mở được ngay bằng *Mở khóa PIN* (giữ PIN cũ) hoặc *Đặt lại PIN* ở *Thẻ đang cắm*. Khi demo, đặt `BUSCARD_PIN_LOCK_WAITS=1m,2m,5m` để rút ngắn. Quẹt thẻ không hỏi PIN.
 3. **Hồ sơ mã hóa:** *Máy bán vé* → *Hồ sơ hành khách* → *Nhập PIN để xem hồ sơ*, sửa, chọn ảnh, lưu (ghi lên chip và Backend).
 4. **Ví:** *Máy bán vé* → nạp tiền (cần PIN, Backend ký). Số dư dưới 20.000 đ có cảnh báo ở máy bán vé và máy quẹt. *Lịch sử giao dịch* xem sau khi nhập PIN.
 5. **Quẹt thẻ:** *Máy quẹt trên xe*, chọn tuyến 01 (đồng giá, trừ khi lên) hoặc 86 (theo chặng, trừ khi xuống theo số trạm). Học sinh - sinh viên giảm 50 %, người cao tuổi và người khuyết tật miễn phí. Quên quẹt xuống thì lần lên sau bị thu giá tối đa của tuyến cũ.

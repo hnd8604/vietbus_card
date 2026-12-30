@@ -51,6 +51,9 @@ public final class KioskPanel extends CardPanel {
     private final JLabel lowBalance = new JLabel("Số dư thấp, vui lòng nạp thêm tiền");
     private final JPanel firstPin = UiTheme.banner(new JLabel("Lần đầu dùng thẻ: đổi PIN do quầy đặt sang PIN của riêng "
             + "bạn để dùng máy bán vé"), UiTheme.Tone.WARN, UiTheme.button("Đổi PIN ngay", this::onChangePin));
+    private final JPanel pinLocked = UiTheme.banner(new JLabel("<html>Thẻ tạm khóa do nhập sai PIN. Hết thời gian chờ "
+            + "thì bấm Mở khóa PIN và dùng lại PIN cũ. Quên PIN: mang thẻ đến quầy</html>"), UiTheme.Tone.BAD,
+            UiTheme.button("Mở khóa PIN", this::onUnlockPin));
     private final JLabel passState = UiTheme.muted("Vé tháng: -");
 
     private final JTextField amount = new JTextField("100000", 12);
@@ -113,7 +116,13 @@ public final class KioskPanel extends CardPanel {
         JPanel center = new JPanel(new BorderLayout(0, 8));
         center.setOpaque(false);
         firstPin.setVisible(false);
-        center.add(firstPin, BorderLayout.NORTH);
+        pinLocked.setVisible(false);
+        JPanel banners = new JPanel(); // mỗi lúc chỉ hiện nhiều nhất một thông báo
+        banners.setOpaque(false);
+        banners.setLayout(new BoxLayout(banners, BoxLayout.Y_AXIS));
+        banners.add(firstPin);
+        banners.add(pinLocked);
+        center.add(banners, BorderLayout.NORTH);
         center.add(tabs, BorderLayout.CENTER);
         add(center, BorderLayout.CENTER);
 
@@ -283,6 +292,7 @@ public final class KioskPanel extends CardPanel {
         balance.setText(issued ? Money.format(card.balance()) : "-");
         lowBalance.setVisible(card != null && KioskService.isLow(card));
         firstPin.setVisible(active && card.pinChangeRequired());
+        pinLocked.setVisible(card != null && KioskService.isPinLocked(card));
         passState.setText("Vé tháng: " + (issued
                 ? Labels.pass(card.passType(), card.passRoute(), card.passExpiry()) : "-"));
         if (newCard) {
@@ -443,6 +453,13 @@ public final class KioskPanel extends CardPanel {
             app.kiosk.changePin(c, oldPin, newPin);
             return null;
         }, ok -> done.run());
+    }
+
+    private void onUnlockPin() {
+        withCard(c -> {
+            app.kiosk.unlockPin(c);
+            return null;
+        }, done -> Dialogs.info(this, "Đã mở khóa PIN. Hãy dùng lại PIN cũ của thẻ."));
     }
 
     private void unlockThen(Runnable next) {
