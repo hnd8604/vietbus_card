@@ -3,7 +3,11 @@ package com.buscard.backend.spec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.buscard.backend.domain.PassengerEntity;
+import com.buscard.backend.repo.PassengerRepository;
+import com.buscard.common.CardConstants.Category;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * docs/API.md: JSON vào và ra, lỗi dạng {"error":"..."}, ngày yyyy-MM-dd và ngày giờ yyyy-MM-ddTHH:mm:ss,
@@ -23,6 +28,9 @@ class InputValidationSpecTest extends SpecSupport {
 
     private static final String DATE_TIME = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}";
     private static final String DATE = "\\d{4}-\\d{2}-\\d{2}";
+
+    @Autowired
+    private PassengerRepository passengers;
 
     private void expectClientError(Res r, String what) {
         assertTrue(r.status() >= 400 && r.status() < 500, what + " -> " + r.status() + " " + r.raw());
@@ -230,11 +238,94 @@ class InputValidationSpecTest extends SpecSupport {
         assertEquals(List.of(), wrong);
     }
 
+    private void expectRejectedPassenger(String field, Object value, String category) {
+        Map<String, Object> body = passengerBody("Trần Thị Hợp Lệ", category);
+        body.put(field, value);
+        Res r = post(ADMIN, "/api/passengers", body);
+        assertEquals(400, r.status(), field + "=" + value + " -> " + r.raw());
+        assertTrue(r.at("error").asText().contains(field), r.raw());
+    }
+
+    @Test
+    void sillyPassengerDataIsRejectedNamingTheField() {
+        for (String name : List.of("A", "Nguyễn Văn 2", "12345", "An@", "<b>An</b>", "- An", "...")) {
+            expectRejectedPassenger("fullName", name, "NORMAL");
+        }
+        for (String phone : List.of("abc", "123", "1234567890", "091234567", "091234567890", "+84912345678",
+                "0912 345 678", "09123456ab")) {
+            expectRejectedPassenger("phone", phone, "NORMAL");
+        }
+        for (String birth : List.of(today().toString(), today().plusDays(1).toString(), "1899-12-31")) {
+            expectRejectedPassenger("dateOfBirth", birth, "NORMAL");
+        }
+        for (String name : List.of("Đỗ Ân", "Trần D'Souza", "Anne-Marie Lê", "Lê Văn A")) {
+            post(ADMIN, "/api/passengers", passengerBody(name, "NORMAL")).expect(200);
+        }
+    }
+
+    @Test
+    void ageBoundCategoriesMustMatchTheDateOfBirth() {
+        Map<String, Object> elder = passengerBody("Trần Thị Cao Tuổi", "ELDERLY");
+        elder.put("dateOfBirth", today().minusYears(60).plusDays(1).toString());
+        post(ADMIN, "/api/passengers", elder).expect(400);
+        elder.put("dateOfBirth", today().minusYears(60).toString());
+        long id = post(ADMIN, "/api/passengers", elder).expect(200).num("id");
+        // đủ tuổi lúc tạo rồi sửa ngày sinh cho trẻ lại cũng không được
+        elder.put("dateOfBirth", "1990-01-01");
+        put(ADMIN, "/api/passengers/" + id, elder).expect(400);
+        Map<String, Object> baby = passengerBody("Trần Thị Bé", "STUDENT");
+        baby.put("dateOfBirth", today().minusDays(1).toString());
+        post(ADMIN, "/api/passengers", baby).expect(400);
+        long young = passenger("NORMAL");
+        Map<String, Object> promoted = passengerBody("Trần Thị Trẻ", "ELDERLY");
+        promoted.put("dateOfBirth", "1990-02-03");
+        put(ADMIN, "/api/passengers/" + young, promoted).expect(400);
+    }
+
+    @Test
+    void anOldRecordStaysEditableButItsBadFieldCannotGetWorse() {
+        long id = passengers.save(new PassengerEntity("Khách 01", LocalDate.of(1990, 2, 3), "+84 912 345 678",
+                Category.NORMAL, clock.instant())).getId();
+        Map<String, Object> body = passengerBody("Khách 01", "NORMAL");
+        body.put("phone", "0912345678");
+        put(ADMIN, "/api/passengers/" + id, body).expect(200);
+        body.put("fullName", "Khách 02");
+        put(ADMIN, "/api/passengers/" + id, body).expect(400);
+        body.put("fullName", "Khách Một");
+        put(ADMIN, "/api/passengers/" + id, body).expect(200);
+        body.put("phone", "+84 912 345 678");
+        put(ADMIN, "/api/passengers/" + id, body).expect(400);
+    }
+
+    @Test
+    void aCardCannotBeIssuedOrReissuedAlreadyExpired() {
+        long p = passenger("NORMAL");
+        SimCard c = new SimCard(newCardId());
+        post(ADMIN, "/api/cards", cardBody(c, "NORMAL", p, today().minusDays(1))).expect(400);
+        get(ADMIN, "/api/cards/" + c.id).expect(404);
+        post(ADMIN, "/api/cards", cardBody(c, "NORMAL", p, today())).expect(200);
+
+        SimCard old = activeCard();
+        SimCard fresh = new SimCard(newCardId());
+        Map<String, Object> body = new HashMap<>(Map.of("newCardId", fresh.id, "publicKeyBase64",
+                fresh.publicKeyBase64(), "cardExpiry", today().minusDays(1).toString(), "reason", "hỏng"));
+        post(ADMIN, "/api/cards/" + old.id + "/reissue", body).expect(400);
+        assertEquals("ACTIVE", card(old.id).path("status").asText(), "cấp lại hỏng thì thẻ cũ giữ nguyên");
+        body.put("cardExpiry", today().plusYears(1).toString());
+        post(ADMIN, "/api/cards/" + old.id + "/reissue", body).expect(200);
+    }
+
+    private long storedPassenger(String name) {
+        return passengers.save(new PassengerEntity(name, LocalDate.of(1990, 2, 3), "0987654321", Category.NORMAL,
+                clock.instant())).getId();
+    }
+
     @Test
     void searchTextIsLiteralNotSqlOrLikePatterns() {
-        String marker = "Ngô" + seq();
-        long pct = post(ADMIN, "/api/passengers", passengerBody(marker + " 100%_Đúng", "NORMAL")).expect(200).num("id");
-        long plain = post(ADMIN, "/api/passengers", passengerBody(marker + " 100XYĐúng", "NORMAL")).expect(200).num("id");
+        String marker = "Ngô" + seqLetters();
+        // API nay từ chối ký tự đặc biệt trong họ tên, nhưng hồ sơ lưu từ trước vẫn có thể chứa % và _
+        long pct = storedPassenger(marker + " 100%_Đúng");
+        long plain = storedPassenger(marker + " 100XYĐúng");
         long quote = post(ADMIN, "/api/passengers", passengerBody(marker + " O'Brien", "NORMAL")).expect(200).num("id");
 
         assertEquals(Set.of(pct, plain, quote), ids("/api/passengers?q=" + enc(marker)));

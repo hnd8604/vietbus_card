@@ -107,15 +107,15 @@ class FullScenarioE2ETest {
     private static final int R32 = 32;      // đồng hạng 8.000, vé tháng 160.000
     private static final int R86 = 86;      // 5.000 + 2.500/trạm, tối đa 20.000, vé tháng 250.000
 
-    private static final String PIN_S = "123456";
+    /** PIN do quầy đặt lúc phát hành hay đặt lại; chủ thẻ phải đổi trước khi dùng máy bán vé. */
+    private static final String FIRST_PIN = "123456";
     private static final String PIN_S_CHANGED = "246810";
     private static final String PIN_S_RESET = "135790";
-    private static final String PIN_N = "222222";
-    private static final String PIN_W = "333333";
-    private static final String PIN_E = "444444";
-    private static final String PIN_X = "555555";
-    private static final String PIN_S2 = "666666";
-    private static final String PIN_AUTO = "777777";
+    private static final String PIN_N = "271828";
+    private static final String PIN_W = "314159";
+    private static final String PIN_E = "161803";
+    private static final String PIN_X = "577215";
+    private static final String PIN_S2 = "662607";
 
     @TempDir
     static Path dir;
@@ -125,6 +125,8 @@ class FullScenarioE2ETest {
     private AppContext terminal;
 
     private final String run = token();
+    /** {@link #run} viết bằng chữ cái, để ghép vào họ tên (họ tên không được chứa chữ số). */
+    private final String who = letters(run);
     private final String idS = "E2E" + run + "-S";     // học sinh, ảnh, PIN, vé tháng, báo mất, cấp lại
     private final String idS2 = "E2E" + run + "-S2";   // thẻ thay thế của S
     private final String idN = "E2E" + run + "-N";     // thường: chuyến theo chặng, tiền phạt, liên tuyến, khóa
@@ -203,7 +205,7 @@ class FullScenarioE2ETest {
     @Order(10)
     void f1RegisterPassengersWithPhotoAndIssueActivateCards() {
         photo = jpeg();
-        profileP1 = new PassengerProfile("Nguyễn Văn An " + run, LocalDate.of(2004, 3, 15), "0912000111",
+        profileP1 = new PassengerProfile("Nguyễn Văn An " + who, LocalDate.of(2004, 3, 15), "0912000111",
                 Category.STUDENT);
         Passenger saved = admin.admin.savePassenger(null, profileP1, photo);
         p1 = saved.id();
@@ -211,18 +213,18 @@ class FullScenarioE2ETest {
                 () -> assertEquals(Category.STUDENT, saved.category()),
                 () -> assertTrue(saved.hasPhoto()),
                 () -> assertArrayEquals(photo, admin.backend.photo(p1), "photo stored at the backend"));
-        p2 = admin.admin.savePassenger(null, new PassengerProfile("Trần Thị Bình " + run, LocalDate.of(1990, 1, 2),
+        p2 = admin.admin.savePassenger(null, new PassengerProfile("Trần Thị Bình " + who, LocalDate.of(1990, 1, 2),
                 "0912000222", Category.NORMAL), null).id();
-        p3 = admin.admin.savePassenger(null, new PassengerProfile("Lê Văn Cường " + run, LocalDate.of(1950, 5, 6),
+        p3 = admin.admin.savePassenger(null, new PassengerProfile("Lê Văn Cường " + who, LocalDate.of(1950, 5, 6),
                 "0912000333", Category.ELDERLY), null).id();
-        p5 = admin.admin.savePassenger(null, new PassengerProfile("Phạm Thị Dung " + run, LocalDate.of(1995, 7, 8),
+        p5 = admin.admin.savePassenger(null, new PassengerProfile("Phạm Thị Dung " + who, LocalDate.of(1995, 7, 8),
                 "0912000555", Category.NORMAL), null).id();
-        p6 = admin.admin.savePassenger(null, new PassengerProfile("Hoàng Văn Em " + run, LocalDate.of(1985, 9, 10),
+        p6 = admin.admin.savePassenger(null, new PassengerProfile("Hoàng Văn Em " + who, LocalDate.of(1985, 9, 10),
                 "0912000666", Category.DISABLED), null).id();
 
         BusCardClient s = cardS.insertInto(admin);
         assertEquals(CardState.INSTALLED, s.getInfo().state(), "a new card is blank");
-        IssueResult issued = admin.admin.issue(s, idS, EXPIRY, p1, PIN_S);
+        IssueResult issued = admin.admin.issue(s, idS, EXPIRY, p1, FIRST_PIN);
         Card card = admin.backend.card(idS);
         CardInfo chip = s.getInfo();
         assertAll("card S issued, activated and bound to P1",
@@ -239,7 +241,8 @@ class FullScenarioE2ETest {
                 () -> assertEquals(RsaKeys.fromBase64(card.publicKeyX509()), s.getPublicKey(),
                         "backend holds the key generated on the card"));
         // Tính năng 3: hồ sơ và ảnh đã được ghi mã hóa vào chip.
-        s.verifyPin(PIN_S);
+        assertTrue(chip.pinChangeRequired(), "the PIN set at the counter must be changed");
+        s.verifyPin(FIRST_PIN);
         assertEquals(profileP1, s.readProfile());
         assertArrayEquals(photo, s.readPhoto(s.getInfo().photoLength()));
 
@@ -250,14 +253,14 @@ class FullScenarioE2ETest {
     @Test
     @Order(12)
     void f1IssuedCardsGetSequentialMeaningfulIdsAndPassengersShowWhetherTheyHaveACard() {
-        long p = admin.admin.savePassenger(null, new PassengerProfile("Đỗ Thị Tự Sinh " + run,
+        long p = admin.admin.savePassenger(null, new PassengerProfile("Đỗ Thị Tự Sinh " + who,
                 LocalDate.of(2006, 1, 1), "0912000777", Category.STUDENT), null).id();
         assertFalse(admin.backend.passenger(p).cardIssued(), "chưa phát hành thì chưa có thẻ");
-        assertTrue(admin.backend.passengers("Tự Sinh " + run, Boolean.FALSE, 0, 50).items().stream()
+        assertTrue(admin.backend.passengers("Tự Sinh " + who, Boolean.FALSE, 0, 50).items().stream()
                 .anyMatch(x -> x.id() == p));
 
         BusCardClient c = cardAuto.insertInto(admin);
-        IssueResult r = admin.admin.issue(c, null, EXPIRY, p, PIN_AUTO);
+        IssueResult r = admin.admin.issue(c, null, EXPIRY, p, FIRST_PIN);
         String id = r.card().cardId();
         CardIds.Parts parts = CardIds.parse(id).orElseThrow(() -> new AssertionError("mã không tự sinh: " + id));
         assertAll("mã thẻ đọc được như mã sinh viên",
@@ -270,7 +273,7 @@ class FullScenarioE2ETest {
                 () -> assertTrue(after.cardIssued()),
                 () -> assertEquals(id, after.cardId()),
                 () -> assertEquals("ACTIVE", after.cardStatus()),
-                () -> assertTrue(admin.backend.passengers("Tự Sinh " + run, Boolean.TRUE, 0, 50).items().stream()
+                () -> assertTrue(admin.backend.passengers("Tự Sinh " + who, Boolean.TRUE, 0, 50).items().stream()
                         .anyMatch(x -> x.id() == p)));
         // Số thứ tự tăng dần, đếm chung mọi đối tượng (khóa dòng bộ đếm trên PostgreSQL).
         String next = admin.backend.nextCardId(p2).cardId();
@@ -297,28 +300,32 @@ class FullScenarioE2ETest {
         assertEquals(409, dup.status(), "duplicate public key must be refused");
     }
 
-    // ================================================================== 2: đổi PIN, 5 lần sai, đặt lại
+    // ================================================================== 2: đổi PIN lần đầu, 3 lần sai, đặt lại
 
     @Test
     @Order(20)
-    void f2ChangePinThenFiveWrongPinsLockTheCardThenResetRestoresTheProfile() {
-        BusCardClient s = cardS.insertInto(kiosk);
-        kiosk.kiosk.changePin(s, PIN_S, PIN_S_CHANGED);
+    void f2ChangePinThenThreeWrongPinsLockTheCardThenResetRestoresTheProfile() {
+        BusCardClient firstUse = cardS.insertInto(kiosk);
+        requireOwnPinFirst(firstUse, FIRST_PIN);
+        assertThrows(ServiceException.class, () -> kiosk.kiosk.changePin(firstUse, FIRST_PIN, FIRST_PIN),
+                "the new PIN must differ from the old one");
+        assertThrows(ServiceException.class, () -> kiosk.kiosk.changePin(firstUse, FIRST_PIN, "222222"),
+                "a guessable PIN is refused");
+        kiosk.kiosk.changePin(firstUse, FIRST_PIN, PIN_S_CHANGED);
+        assertFalse(firstUse.getInfo().pinChangeRequired());
 
-        s = cardS.insertInto(kiosk);
+        BusCardClient s = cardS.insertInto(kiosk);
         BusCardClient fresh = s;
         CardStatusException first = assertThrows(CardStatusException.class,
-                () -> kiosk.kiosk.verifyPin(fresh, PIN_S));
-        assertEquals(4, first.pinTriesRemaining(), "the old PIN no longer works");
-        for (int left = 3; left >= 1; left--) {
-            CardStatusException e = assertThrows(CardStatusException.class,
-                    () -> kiosk.kiosk.verifyPin(fresh, "000000"));
-            assertEquals(left, e.pinTriesRemaining());
-        }
-        assertEquals(CardState.ACTIVE, s.getInfo().state(), "4 wrong PINs do not lock the card");
+                () -> kiosk.kiosk.verifyPin(fresh, FIRST_PIN));
+        assertEquals(2, first.pinTriesRemaining(), "the old PIN no longer works");
+        CardStatusException second = assertThrows(CardStatusException.class,
+                () -> kiosk.kiosk.verifyPin(fresh, "000000"));
+        assertEquals(1, second.pinTriesRemaining());
+        assertEquals(CardState.ACTIVE, s.getInfo().state(), "2 wrong PINs do not lock the card");
         assertThrows(CardStatusException.class, () -> kiosk.kiosk.verifyPin(fresh, "999999"));
         CardInfo locked = s.getInfo();
-        assertAll("5th wrong PIN locks the card",
+        assertAll("3rd wrong PIN locks the card",
                 () -> assertEquals(CardState.LOCKED, locked.state()),
                 () -> assertEquals(LockReason.PIN, locked.lockReason()),
                 () -> assertEquals(0, locked.pinTriesRemaining()));
@@ -337,13 +344,15 @@ class FullScenarioE2ETest {
 
         // Admin đặt lại PIN; chip xóa vùng mã hóa và hồ sơ được ghi lại từ backend.
         BusCardClient adminSlot = cardS.insertInto(admin);
-        admin.admin.resetPin(adminSlot, PIN_S_RESET);
+        admin.admin.resetPin(adminSlot, FIRST_PIN);
         CardInfo after = adminSlot.getInfo();
         assertEquals(CardState.ACTIVE, after.state());
         assertEquals(CardConstants.PIN_TRY_LIMIT, after.pinTriesRemaining());
         assertEquals("ACTIVE", admin.backend.card(idS).status());
 
         BusCardClient k = cardS.insertInto(kiosk);
+        requireOwnPinFirst(k, FIRST_PIN); // quầy vừa đặt lại PIN nên phải đổi lần nữa
+        kiosk.kiosk.changePin(k, FIRST_PIN, PIN_S_RESET);
         kiosk.profiles.unlock(k, PIN_S_RESET);
         assertEquals(profileP1, kiosk.profiles.workspace().profile(), "profile restored from the backend");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo(), "photo restored from the backend");
@@ -398,7 +407,7 @@ class FullScenarioE2ETest {
                 profileP1.dateOfBirth(), profileP1.phone(), Category.ELDERLY), "KIOSK may not change category");
         assertEquals(Category.STUDENT, admin.backend.passenger(p1).category());
 
-        editedP1 = new PassengerProfile("Nguyễn Văn An B " + run, profileP1.dateOfBirth(), "0987654321",
+        editedP1 = new PassengerProfile("Nguyễn Văn An B " + who, profileP1.dateOfBirth(), "0987654321",
                 Category.STUDENT);
         kiosk.profiles.save(s, editedP1);
         Passenger p = admin.backend.passenger(p1);
@@ -605,7 +614,12 @@ class FullScenarioE2ETest {
     @Test
     @Order(75)
     void f7ExpiredCardIsRefusedButACardExpiringTodayStillRidesFreeForDisabled() {
-        issue(cardE, idE, B, p3, PIN_E);
+        assertThrows(ServiceException.class, () -> admin.admin.issue(cardE.insertInto(admin), idE, B, p3, FIRST_PIN),
+                "a card cannot be issued already expired");
+        issue(cardE, idE, T, p3, PIN_E);
+        BusCardClient aging = cardE.insertInto(admin); // phát hành còn hạn rồi chỉnh hạn về hôm qua
+        aging.updateParams(admin.backend.issuer(), Category.ELDERLY, B);
+        admin.backend.syncCard(aging.getInfo());
         issue(cardX, idX, T, p6, PIN_X);
         assertEquals("EXPIRED", admin.backend.card(idE).status());
         assertEquals("ACTIVE", admin.backend.card(idX).status(), "expiry is inclusive");
@@ -675,7 +689,7 @@ class FullScenarioE2ETest {
     @Order(90)
     void f1ReissueMovesTheBalanceAndThePassToTheNewCard() {
         BusCardClient fresh = cardS2.insertInto(admin);
-        IssueResult r = admin.admin.reissue(fresh, idS, idS2, EXPIRY, "Mất thẻ", PIN_S2, at(B, 15, 30));
+        IssueResult r = admin.admin.reissue(fresh, idS, idS2, EXPIRY, "Mất thẻ", FIRST_PIN, at(B, 15, 30));
         Card c = admin.backend.card(idS2);
         CardInfo chip = fresh.getInfo();
         assertAll("new card S2",
@@ -701,6 +715,8 @@ class FullScenarioE2ETest {
         assertEquals("REPLACED", entry(idS).source());
 
         BusCardClient k = cardS2.insertInto(kiosk);
+        requireOwnPinFirst(k, FIRST_PIN);
+        kiosk.kiosk.changePin(k, FIRST_PIN, PIN_S2);
         kiosk.profiles.unlock(k, PIN_S2);
         assertEquals(editedP1, kiosk.profiles.workspace().profile(), "profile copied to the new card");
         assertArrayEquals(photo, kiosk.profiles.workspace().photo());
@@ -1053,11 +1069,28 @@ class FullScenarioE2ETest {
 
     // ================================================================== hàm hỗ trợ
 
-    private void issue(SimCard card, String cardId, LocalDate expiry, long passengerId, String pin) {
+    /** Phát hành với PIN do quầy đặt, rồi chủ thẻ đổi sang PIN của mình ở máy bán vé. */
+    private void issue(SimCard card, String cardId, LocalDate expiry, long passengerId, String ownPin) {
         BusCardClient c = card.insertInto(admin);
-        IssueResult r = admin.admin.issue(c, cardId, expiry, passengerId, pin);
+        IssueResult r = admin.admin.issue(c, cardId, expiry, passengerId, FIRST_PIN);
         assertEquals(cardId, r.card().cardId());
         assertEquals(CardState.ACTIVE, c.getInfo().state(), cardId);
+        kiosk.kiosk.changePin(card.insertInto(kiosk), FIRST_PIN, ownPin);
+    }
+
+    /** Đặc tả 2: PIN do quầy đặt chỉ dùng được để đổi PIN. */
+    private void requireOwnPinFirst(BusCardClient client, String first) {
+        assertTrue(client.getInfo().pinChangeRequired());
+        ServiceException e = assertThrows(ServiceException.class, () -> kiosk.profiles.unlock(client, first));
+        assertTrue(e.getMessage().contains("đổi"), e.getMessage());
+    }
+
+    private static String letters(String token) {
+        StringBuilder s = new StringBuilder();
+        for (char c : token.toLowerCase(Locale.ROOT).toCharArray()) {
+            s.append(Character.isDigit(c) ? (char) ('g' + c - '0') : c);
+        }
+        return s.toString();
     }
 
     private TapResult tapIn(BusCardClient c, int routeId, int stationId, LocalDateTime when) {

@@ -254,7 +254,7 @@ class SpecPanelsTest extends SpecSupport {
         }
         assertFalse(enabled(k, "Lưu thay đổi (mã hóa AES trên thẻ)"), "profile is locked until the PIN is entered");
         assertFalse(enabled(k, "Thay đổi thông tin"), "profile is locked until the PIN is entered");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             try {
                 app.kiosk.verifyPin(card, "0000");
             } catch (RuntimeException expected) {
@@ -266,6 +266,31 @@ class SpecPanelsTest extends SpecSupport {
         for (String b : money) {
             assertFalse(enabled(k, b), "PIN-locked card: " + b);
         }
+    }
+
+    @Test
+    void kioskAsksForAnOwnPinUntilTheFirstPinIsChanged() {
+        MainPanel m = main(Role.KIOSK);
+        KioskPanel k = m.kiosk();
+        String change = "Đổi PIN ngay";
+        blank("blank");
+        settle();
+        assertFalse(usable(k, change), "thẻ trắng chưa có PIN");
+
+        BusCardClient card = issued("BC01", Category.NORMAL, 0);
+        app.slots.refreshCardInfo();
+        settle();
+        assertFalse(usable(k, change), "chủ thẻ đã đổi PIN");
+
+        app.admin.resetPin(card, FIRST_PIN); // quầy đặt lại PIN thì phải đổi lần nữa
+        app.slots.refreshCardInfo();
+        settle();
+        assertTrue(usable(k, change), "còn dùng PIN do quầy đặt");
+
+        app.kiosk.changePin(card, FIRST_PIN, "864209");
+        app.slots.refreshCardInfo();
+        settle();
+        assertFalse(usable(k, change), "đổi xong thì hết nhắc");
     }
 
     @Test
@@ -312,7 +337,7 @@ class SpecPanelsTest extends SpecSupport {
         app.slots.refreshCardInfo();
         settle();
         assertFalse(usable(admin, reset), "chưa nhập sai lần nào");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             try {
                 app.kiosk.verifyPin(card, "0000");
             } catch (RuntimeException expected) {

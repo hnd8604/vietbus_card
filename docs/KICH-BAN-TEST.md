@@ -6,7 +6,7 @@ Các ca **phải chạy theo thứ tự**: số dư mong đợi ở mỗi bướ
 
 Test tự động (đã có, không thay thế được kịch bản này): `scripts/verify.sh --final`. Bảng truy vết: [TEST_MATRIX.md](TEST_MATRIX.md).
 
-> **Kịch bản này cần CSDL trống, không chạy trên dữ liệu seed.** Sau `scripts/seed-demo.sh`, các khe Slot 1 và 2 đã được phát hành (TC-2.4 sẽ bị từ chối), PIN là `123456` và báo cáo đã có số liệu một tuần, nên số dư và báo cáo ở đây sẽ không khớp. Để demo trên dữ liệu seed, dùng [KICH-BAN-DEMO.md](KICH-BAN-DEMO.md).
+> **Kịch bản này cần CSDL trống, không chạy trên dữ liệu seed.** Sau `scripts/seed-demo.sh`, các khe Slot 1 và 2 đã được phát hành (TC-2.4 sẽ bị từ chối), PIN là `246810` và báo cáo đã có số liệu một tuần, nên số dư và báo cáo ở đây sẽ không khớp. Để demo trên dữ liệu seed, dùng [KICH-BAN-DEMO.md](KICH-BAN-DEMO.md).
 
 ---
 
@@ -46,7 +46,7 @@ Tài khoản mặc định khi CSDL trống: `admin / admin123`, `kiosk / kiosk1
 | Thẻ | Mã thẻ | Khe | Hành khách | Đối tượng | PIN ban đầu |
 |---|---|---|---|---|---|
 | A | `VB0001` | Thẻ ảo Slot 1 | Nguyễn Văn An, 1990-05-12, 0912345678 | Thường | `1234` |
-| B | `VB0002` | Thẻ ảo Slot 2 | Trần Thị Bình, 2004-09-01, 0987654321 | HSSV (giảm 50 %) | `2468` |
+| B | `VB0002` | Thẻ ảo Slot 2 | Trần Thị Bình, 2004-09-01, 0987654321 | HSSV (giảm 50 %) | `5555` |
 | C | `VB0003` | Thẻ ảo Slot 3 | Lê Văn Cường, 1950-01-20, 0901112233 | Người cao tuổi (miễn phí) | `1357` |
 | A' | `VB0011` | Thẻ ảo: slot_4 | (thẻ cấp lại cho A) | Thường | `9999` |
 
@@ -80,9 +80,9 @@ Vé tháng liên tuyến: 280.000 đ. Cảnh báo số dư thấp: dưới 20.00
 |---|---|---|---|---|
 | TC-2.1 | **Hành khách và thẻ** → *Đăng ký / sửa hành khách*: nhập Nguyễn Văn An (bảng 0.3), đối tượng Thường, **Chọn ảnh...** → **Thêm hành khách** | Báo "Đã lưu hành khách ...", hành khách hiện trong *Danh sách hành khách* | [ ] | |
 | TC-2.2 | Thêm tương tự Trần Thị Bình (HSSV) và Lê Văn Cường (Người cao tuổi), mỗi người một ảnh | Cả 3 hành khách có trong danh sách, đúng đối tượng | [ ] | |
-| TC-2.3 | Thêm hành khách bỏ trống họ tên hoặc số điện thoại sai định dạng | Báo lỗi bằng tiếng Việt, không lưu | [ ] | |
+| TC-2.3 | Thêm hành khách lần lượt với: họ tên trống; họ tên `An 123`; số điện thoại `12345`; ngày sinh ngày mai; Người cao tuổi sinh năm 2000 | Mỗi lần báo đúng ô sai bằng tiếng Việt, không lưu | [ ] | |
 | TC-2.4 | **Quản trị thẻ** → cắm *Thẻ ảo Slot 1 (Thẻ trắng mới)* → *Phát hành thẻ mới*: tìm "An", chọn hành khách, Mã thẻ `VB0001`, Mã PIN ban đầu `1234`, thời hạn 5 năm → **Phát hành và kích hoạt** | Báo thẻ VB0001 đã sẵn sàng. Ô thẻ đang cắm: trạng thái Hoạt động, số dư 0 đ. Nhãn khe đổi thành `Thẻ ảo Slot 1 [VB0001 | 0 đ | ...]` | [ ] | |
-| TC-2.5 | Rút thẻ. Phát hành B (`VB0002`, Slot 2, PIN `2468`) và C (`VB0003`, Slot 3, PIN `1357`) | Cả hai phát hành thành công | [ ] | |
+| TC-2.5 | Rút thẻ. Phát hành B (`VB0002`, Slot 2, PIN `5555`) và C (`VB0003`, Slot 3, PIN `1357`) | Cả hai phát hành thành công | [ ] | |
 | TC-2.6 | Cắm Slot 1 (thẻ A đã phát hành) → thử phát hành lại với mã `VB0099` | Nút **Phát hành và kích hoạt** bị mờ, không bấm được vì thẻ không phải thẻ trắng; mã thẻ trên chip giữ nguyên `VB0001` | [ ] | |
 | TC-2.7 | Cắm *slot_4* (thẻ trắng) → phát hành với mã `VB0001` (trùng) | Bị từ chối vì mã thẻ đã tồn tại; **rút thẻ, kiểm tra slot_4 vẫn là thẻ trắng** (để dùng ở TC-10.2) | [ ] | |
 | TC-2.8 | **Hành khách và thẻ** → *Thẻ đã phát hành* | Có VB0001, VB0002, VB0003, trạng thái Hoạt động, gắn đúng hành khách, số dư 0 đ | [ ] | |
@@ -95,10 +95,12 @@ Thao tác ở tab **Máy bán vé**.
 | ID | Thao tác | Kết quả mong đợi | Đạt | Ghi chú |
 |---|---|---|---|---|
 | TC-3.1 | Cắm thẻ A. Xem số dư (không nhập PIN) | Hiện số dư 0 đ, trạng thái Hoạt động, cảnh báo số dư thấp. Không hỏi PIN để xem số dư | [ ] | |
+| TC-3.1a | Cắm A → nạp `200000` | Chưa hỏi PIN: máy báo phải đổi PIN do quầy đặt trước. Đổi `1234` → `1234`: bị từ chối vì trùng PIN cũ; `1234` → `1111`: bị từ chối vì dễ đoán; `1234` → `2580`: "Đã đổi mã PIN". Từ đây PIN của A là `2580` | [ ] | |
+| TC-3.1b | Cắm B → **Đổi PIN ngay**: `5555` → `2468` | "Đã đổi mã PIN". Từ đây PIN của B là `2468` | [ ] | |
 | TC-3.2 | *Nạp tiền ví điện tử*: số tiền `500` → **Nạp tiền** | Báo lỗi số tiền tối thiểu 1.000 đ, chưa hỏi PIN, số dư không đổi | [ ] | |
-| TC-3.3 | Nạp `200000`, khi hỏi PIN nhập `0000` (sai) | Báo "Sai mã PIN, còn 4 lần thử"; số dư vẫn 0 đ | [ ] | |
-| TC-3.4 | Nạp `200000`, nhập PIN `1234` | Báo nạp thành công. **Số dư A = 200.000 đ**. Không còn cảnh báo số dư thấp. PIN đúng đặt lại số lần thử về 5 | [ ] | |
-| TC-3.5 | Cắm A → **Nhập PIN để xem lịch sử** với PIN `1234` | Có đúng 1 giao dịch Nạp tiền +200.000 đ, số dư sau 200.000 đ | [ ] | |
+| TC-3.3 | Nạp `200000`, khi hỏi PIN nhập `0000` (sai) | Báo "Sai mã PIN, còn 2 lần thử"; số dư vẫn 0 đ | [ ] | |
+| TC-3.4 | Nạp `200000`, nhập PIN `2580` | Báo nạp thành công. **Số dư A = 200.000 đ**. Không còn cảnh báo số dư thấp. PIN đúng đặt lại số lần thử về 3 | [ ] | |
+| TC-3.5 | Cắm A → **Nhập PIN để xem lịch sử** với PIN `2580` | Có đúng 1 giao dịch Nạp tiền +200.000 đ, số dư sau 200.000 đ | [ ] | |
 | TC-3.6 | Cắm B → nạp `50000` (PIN `2468`) | **Số dư B = 50.000 đ** | [ ] | |
 | TC-3.7 | **Rút thẻ B**, rồi ở terminal (Desktop vẫn mở): `cp -r cards/slot_2 cards/ban_sao_B` | Có bản sao thẻ B lúc số dư 50.000 đ, dùng ở TC-9.4 và phần 11. Nếu khe *ban_sao_B* chưa hiện trong ô *Khe cắm*, khởi động lại Desktop. **Không cắm bản sao trước phần 9** | [ ] | |
 | TC-3.8 | Cắm B → nạp `6000000` | Bị từ chối: mỗi lần nạp tối đa 5.000.000 đ; số dư vẫn 50.000 đ | [ ] | |
@@ -125,14 +127,14 @@ Thao tác ở tab **Máy quẹt trên xe**: chọn *Tuyến xe buýt* và *Trạ
 | ID | Thao tác | Kết quả mong đợi | Đạt | Ghi chú |
 |---|---|---|---|---|
 | TC-5.1 | **Máy bán vé**, cắm A → *Mua / gia hạn vé tháng*: loại một tuyến, tuyến 01 | *Giá (Backend báo)*: 140.000 đ | [ ] | |
-| TC-5.2 | **Mua vé tháng**, PIN `0000` (sai) | Báo sai PIN, còn 4 lần thử; không mua được, số dư vẫn 153.500 đ | [ ] | |
-| TC-5.3 | **Mua vé tháng**, PIN `1234` | Mua thành công. **Số dư A = 13.500 đ**. Vé tháng: tuyến 01, từ hôm nay đến hôm nay + 30 ngày. **Cảnh báo số dư thấp** (dưới 20.000 đ) | [ ] | |
+| TC-5.2 | **Mua vé tháng**, PIN `0000` (sai) | Báo sai PIN, còn 2 lần thử; không mua được, số dư vẫn 153.500 đ | [ ] | |
+| TC-5.3 | **Mua vé tháng**, PIN `2580` | Mua thành công. **Số dư A = 13.500 đ**. Vé tháng: tuyến 01, từ hôm nay đến hôm nay + 30 ngày. **Cảnh báo số dư thấp** (dưới 20.000 đ) | [ ] | |
 | TC-5.4 | **Máy quẹt**, tuyến 01, cắm A → **QUẸT LÊN XE** | Lên xe thành công, "Đã dùng vé tháng, không trừ tiền". Số dư vẫn 13.500 đ | [ ] | |
 | TC-5.5 | Tuyến 32, cắm A → **QUẸT LÊN XE** | **TỪ CHỐI**: vé tháng không đúng tuyến; hiện số dư 13.500 đ và nút **Trả bằng số dư** | [ ] | |
 | TC-5.6 | Bấm **Trả bằng số dư** | Lên xe thành công, trừ 8.000 đ. **Số dư A = 5.500 đ**, cảnh báo số dư thấp trên máy quẹt | [ ] | |
 | TC-5.7 | Tuyến 32, A → **QUẸT LÊN XE** → **Trả bằng số dư** | **TỪ CHỐI**: không đủ số dư (cần 8.000 đ). Màn hình vẫn hiện **số dư còn lại 5.500 đ**; chip không đổi | [ ] | |
 | TC-5.8 | **Máy bán vé**, cắm B → chọn vé liên tuyến | Giá Backend báo: 140.000 đ (280.000 × 50 % cho HSSV). Không đủ số dư 41.500 đ: bấm mua thì bị từ chối, số dư không đổi | [ ] | |
-| TC-5.9 | Cắm A → nạp `100000` (PIN `1234`) | **Số dư A = 105.500 đ** | [ ] | |
+| TC-5.9 | Cắm A → nạp `100000` (PIN `2580`) | **Số dư A = 105.500 đ** | [ ] | |
 
 ## 6. Điểm kiểm tra: chuyến đi và báo cáo (chức năng 9)
 
@@ -153,19 +155,19 @@ Làm ngay sau phần 5, trước khi quẹt thêm. Mọi số liệu dưới đ�
 | ID | Thao tác | Kết quả mong đợi | Đạt | Ghi chú |
 |---|---|---|---|---|
 | TC-7.1 | **Máy bán vé**, cắm A → *Hồ sơ hành khách* | Chưa nhập PIN: không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] | |
-| TC-7.2 | **Nhập PIN để xem hồ sơ**, PIN `1234` | Hiện đúng hồ sơ và ảnh đã đăng ký ở TC-2.1 | [ ] | |
+| TC-7.2 | **Nhập PIN để xem hồ sơ**, PIN `2580` | Hiện đúng hồ sơ và ảnh đã đăng ký ở TC-2.1 | [ ] | |
 | TC-7.3 | Sửa SĐT thành `0911000111` → **Lưu hồ sơ (mã hóa AES trên thẻ)** | "Đã lưu hồ sơ lên thẻ và Backend" | [ ] | |
 | TC-7.4 | Rút thẻ A, cắm lại, mở *Hồ sơ hành khách* | Hồ sơ lại bị ẩn, phải nhập PIN lần nữa; sau khi nhập thấy SĐT mới. **Hành khách và thẻ**: SĐT của Nguyễn Văn An cũng là `0911000111` | [ ] | |
-| TC-7.5 | Cắm B → **Đổi mã PIN**: PIN hiện tại `2468`, PIN mới `1111`, nhập lại `1112` | "Hai lần nhập PIN mới không giống nhau", PIN không đổi | [ ] | |
-| TC-7.6 | Đổi lại đúng: `2468` → `1111`, nhập lại `1111` | "Đã đổi mã PIN". Xem hồ sơ bằng `1111` được, hồ sơ vẫn còn nguyên (không mất dữ liệu khi đổi PIN) | [ ] | |
-| TC-7.7 | Rút, cắm lại B. Xem hồ sơ bằng PIN cũ `2468` | "Sai mã PIN, còn 4 lần thử" | [ ] | |
-| TC-7.8 | Nhập sai tiếp 3 lần (`0000`) | Lần lượt còn 3, 2, 1 lần. Thẻ **chưa** bị khóa | [ ] | |
-| TC-7.9 | Nhập đúng `1111` | Xem được hồ sơ, số lần thử về lại 5 | [ ] | |
-| TC-7.10 | Rút, cắm lại. Nhập sai **5 lần liên tiếp** | Lần 5: "Mã PIN đã bị khóa (sai quá 5 lần)". Thẻ chuyển sang Bị khóa. Nhập đúng `1111` cũng bị từ chối | [ ] | |
+| TC-7.5 | Cắm B → **Đổi mã PIN**: PIN hiện tại `2468`, PIN mới `8520`, nhập lại `8521` | "Hai lần nhập PIN mới không giống nhau", PIN không đổi | [ ] | |
+| TC-7.6 | Đổi lại đúng: `2468` → `8520`, nhập lại `8520` | "Đã đổi mã PIN". Xem hồ sơ bằng `8520` được, hồ sơ vẫn còn nguyên (không mất dữ liệu khi đổi PIN) | [ ] | |
+| TC-7.7 | Rút, cắm lại B. Xem hồ sơ bằng PIN cũ `2468` | "Sai mã PIN, còn 2 lần thử" | [ ] | |
+| TC-7.8 | Nhập sai tiếp 1 lần (`0000`) | Còn 1 lần. Thẻ **chưa** bị khóa | [ ] | |
+| TC-7.9 | Nhập đúng `8520` | Xem được hồ sơ, số lần thử về lại 3 | [ ] | |
+| TC-7.10 | Rút, cắm lại. Nhập sai **3 lần liên tiếp** | Lần 3: "Mã PIN đã bị khóa (sai quá 3 lần)". Thẻ chuyển sang Bị khóa. Nhập đúng `8520` cũng bị từ chối | [ ] | |
 | TC-7.11 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB0002 trạng thái Bị khóa (Backend đã biết ngay, không cần đồng bộ thủ công) | [ ] | |
 | TC-7.12 | **Máy quẹt**, tuyến 01, cắm B → **QUẸT LÊN XE** | **TỪ CHỐI**: thẻ không hoạt động; vẫn hiện số dư 41.500 đ | [ ] | |
 | TC-7.13 | **Quản trị thẻ**, cắm B → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `2222` | "Đã đặt lại PIN và ghi lại hồ sơ". Thẻ về Hoạt động, số dư vẫn 41.500 đ | [ ] | |
-| TC-7.14 | **Máy bán vé**, cắm B → xem hồ sơ với `2222` | Hồ sơ và ảnh của Trần Thị Bình được ghi lại đầy đủ từ Backend | [ ] | |
+| TC-7.14 | **Máy bán vé**, cắm B → đổi PIN `2222` → `9630` (bắt buộc sau khi quầy đặt lại PIN) → xem hồ sơ với `9630` | Hồ sơ và ảnh của Trần Thị Bình được ghi lại đầy đủ từ Backend | [ ] | |
 
 ## 8. Quản trị trạng thái thẻ và danh sách đen (chức năng 1, 7)
 
@@ -201,7 +203,7 @@ Làm ngay sau phần 5, trước khi quẹt thêm. Mọi số liệu dưới đ�
 |---|---|---|---|---|
 | TC-10.1 | **Hành khách và thẻ** → *Thẻ đã phát hành*, chọn VB0001 → **Cấp lại...** | Chuyển sang **Quản trị thẻ**, phần *Cấp lại thẻ mất / hỏng* điền sẵn mã thẻ cũ | [ ] | |
 | TC-10.2 | Cắm *Thẻ ảo: slot_4* (thẻ trắng), Mã thẻ mới `VB0011`, PIN `9999` → **Cấp lại, chuyển số dư và vé tháng**, xác nhận | Thẻ VB0011 Hoạt động, **số dư 105.500 đ**, vé tháng tuyến 01 cùng hạn với thẻ cũ | [ ] | |
-| TC-10.3 | **Máy bán vé**, cắm VB0011 → xem hồ sơ bằng `9999` | Hồ sơ Nguyễn Văn An (SĐT `0911000111`) và ảnh được ghi lại | [ ] | |
+| TC-10.3 | **Máy bán vé**, cắm VB0011 → đổi PIN `9999` → `7410` → xem hồ sơ bằng `7410` | Hồ sơ Nguyễn Văn An (SĐT `0911000111`) và ảnh được ghi lại | [ ] | |
 | TC-10.4 | *Thẻ đã phát hành* và **Danh sách đen** | VB0001: Đã thay thế, nằm trong danh sách đen nguồn REPLACED | [ ] | |
 | TC-10.5 | **Máy quẹt**, tuyến 01: cắm thẻ cũ A (Slot 1) → quẹt; rồi cắm VB0011 → quẹt | Thẻ cũ: TỪ CHỐI (danh sách đen). VB0011: lên xe bằng vé tháng, 0 đ | [ ] | |
 | TC-10.6 | Chọn VB0003 → **Thu hồi**, lý do "Test thu hồi", xác nhận | VB0003: Đã thu hồi, vào danh sách đen nguồn REVOKED; không còn thao tác Mở khóa / Hủy báo mất cho thẻ này | [ ] | |

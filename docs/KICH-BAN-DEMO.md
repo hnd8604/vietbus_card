@@ -40,7 +40,7 @@ Không cần trình diễn phần 9 thì chỉ cần `./run-all.sh` (Windows: `r
 
 ### 0.3. Dữ liệu seed
 
-Mọi thẻ seed đều có **PIN `123456`**.
+Mọi thẻ seed đều có **PIN `246810`** (quầy phát hành với `123456`, hành khách đã đổi lần đầu ở máy bán vé).
 
 | Khe trên giao diện | Mã thẻ | Hành khách | Đối tượng | Tình trạng sau seed |
 |---|---|---|---|---|
@@ -101,9 +101,9 @@ Tab **Máy bán vé**, cắm *Slot 1* (VB26000001, HSSV).
 | ID | Thao tác | Kết quả mong đợi | Đạt |
 |---|---|---|---|
 | D-3.1 | Xem thông tin thẻ | Hiện số dư S, trạng thái, đối tượng HSSV. **Không hỏi PIN** để xem số dư | [ ] |
-| D-3.2 | Nạp `50000`, PIN `000000` (sai) | "Sai mã PIN, còn 4 lần thử"; số dư vẫn S | [ ] |
-| D-3.3 | Nạp `50000`, PIN `123456` | Nạp thành công, **số dư = S + 50.000 đ**. PIN đúng đặt lại số lần thử về 5 | [ ] |
-| D-3.4 | **Nhập PIN để xem lịch sử** (`123456`) | Giao dịch mới nhất: Nạp tiền +50.000 đ; bên dưới là các lượt nạp/quẹt của cả tuần seed | [ ] |
+| D-3.2 | Nạp `50000`, PIN `000000` (sai) | "Sai mã PIN, còn 2 lần thử"; số dư vẫn S | [ ] |
+| D-3.3 | Nạp `50000`, PIN `246810` | Nạp thành công, **số dư = S + 50.000 đ**. PIN đúng đặt lại số lần thử về 3 | [ ] |
+| D-3.4 | **Nhập PIN để xem lịch sử** (`246810`) | Giao dịch mới nhất: Nạp tiền +50.000 đ; bên dưới là các lượt nạp/quẹt của cả tuần seed | [ ] |
 
 *Ý cần nói:* mỗi lần nạp thì Backend ký lệnh nạp, chip cộng tiền và ghi bản ghi trong cùng một giao tác nguyên tử. Nếu rút thẻ giữa chừng thì không có trạng thái nửa vời.
 
@@ -127,8 +127,8 @@ Tab **Máy quẹt trên xe**: chọn *Tuyến xe buýt* và *Trạm hiện tại
 | D-5.2 | Đổi sang tuyến 01 → **QUẸT LÊN XE** | **TỪ CHỐI**: "Vé tháng không áp dụng cho tuyến này"; hiện vé tháng của thẻ, giá lượt 7.000 đ, số dư S và nút **Trả bằng số dư** | [ ] |
 | D-5.3 | Bấm **Trả bằng số dư** | Lên xe, trừ **7.000 đ** | [ ] |
 | D-5.4 | **Máy bán vé**, cắm *Slot 2* → *Mua / gia hạn vé tháng*: một tuyến, tuyến 32 | Giá Backend báo **160.000 đ**; là gia hạn nên hạn mới = hạn hiện tại + 30 ngày | [ ] |
-| D-5.5 | Nếu số dư dưới 160.000 đ: **Mua vé tháng** | Từ chối "Số dư không đủ, vé tháng giá 160.000 đ"; số dư không đổi. Nạp `100000` (PIN `123456`) | [ ] |
-| D-5.6 | **Mua vé tháng**, PIN `123456` | Mua thành công, **số dư giảm 160.000 đ**, hạn vé tháng cộng thêm 30 ngày | [ ] |
+| D-5.5 | Nếu số dư dưới 160.000 đ: **Mua vé tháng** | Từ chối "Số dư không đủ, vé tháng giá 160.000 đ"; số dư không đổi. Nạp `100000` (PIN `246810`) | [ ] |
+| D-5.6 | **Mua vé tháng**, PIN `246810` | Mua thành công, **số dư giảm 160.000 đ**, hạn vé tháng cộng thêm 30 ngày | [ ] |
 | D-5.7 | *(tùy chọn)* **Máy quẹt**, tuyến 86, cắm *demo-07* (vé liên tuyến): lên Ga Hà Nội, xuống Nhà ga T2 | Cả hai lần quẹt đều 0 đ, đi bằng vé tháng | [ ] |
 
 ## 6. Từ chối thẻ không hợp lệ (chức năng 7) · 3 phút
@@ -150,12 +150,12 @@ Tab **Máy bán vé**.
 | ID | Thao tác | Kết quả mong đợi | Đạt |
 |---|---|---|---|
 | D-7.1 | Cắm *Slot 1* → *Hồ sơ hành khách* | Chưa nhập PIN thì không hiện họ tên, ngày sinh, SĐT, ảnh | [ ] |
-| D-7.2 | **Nhập PIN để xem hồ sơ** (`123456`) | Hiện hồ sơ Nguyễn Minh Anh và ảnh | [ ] |
+| D-7.2 | **Nhập PIN để xem hồ sơ** (`246810`) | Hiện hồ sơ Nguyễn Minh Anh và ảnh | [ ] |
 | D-7.3 | Sửa SĐT thành `0912999888` → **Lưu hồ sơ (mã hóa AES trên thẻ)** | "Đã lưu hồ sơ lên thẻ và Backend". Rút, cắm lại: hồ sơ lại bị ẩn, nhập PIN thấy SĐT mới | [ ] |
-| D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) → **Đổi mã PIN**: `111111` → `222222`, nhập lại `222222` | "Đã đổi mã PIN"; xem hồ sơ bằng `222222` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
-| D-7.5 | Rút, cắm lại *Slot 3*. Xem hồ sơ, nhập sai `000000` **5 lần liên tiếp** | Còn 4, 3, 2, 1 lần; lần thứ 5: "Mã PIN đã bị khóa (sai quá 5 lần)". Nhập đúng `222222` cũng bị từ chối | [ ] |
+| D-7.4 | Cắm *Slot 3* (VB26000003 vừa phát hành) → *Nhập PIN để xem hồ sơ*; máy đòi đổi PIN trước. Thử đổi `111111` → `111111`, rồi `111111` → `222222`, cuối cùng `111111` → `271828` | Lần 1 bị từ chối vì trùng PIN cũ, lần 2 vì dễ đoán, lần 3: "Đã đổi mã PIN". Xem hồ sơ bằng `271828` vẫn thấy đủ dữ liệu (đổi PIN không làm mất hồ sơ) | [ ] |
+| D-7.5 | Rút, cắm lại *Slot 3*. Xem hồ sơ, nhập sai `000000` **3 lần liên tiếp** | Còn 2, 1 lần; lần thứ 3: "Mã PIN đã bị khóa (sai quá 3 lần)". Nhập đúng `271828` cũng bị từ chối | [ ] |
 | D-7.6 | **Hành khách và thẻ** → *Thẻ đã phát hành* | VB26000003: Bị khóa (Backend biết ngay) | [ ] |
-| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `333333` | Thẻ về Hoạt động; xem hồ sơ bằng `333333` ở **Máy bán vé** thấy hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
+| D-7.7 | **Quản trị thẻ**, cắm *Slot 3* → **Đặt lại PIN, ghi lại hồ sơ**, PIN mới `333333` | Thẻ về Hoạt động; ở **Máy bán vé** phải đổi `333333` sang PIN riêng (vd. `314159`) rồi mới xem được hồ sơ Lê Thu Hà được ghi lại từ Backend | [ ] |
 
 *Ý cần nói:* hồ sơ trên chip được mã hóa AES bằng khóa tạo từ PIN. Không có PIN thì không đọc được, kể cả khi sao chép bộ nhớ thẻ.
 
@@ -210,7 +210,7 @@ Tab **Hành khách và thẻ** → *Thẻ đã phát hành*.
 | D-12.1 | Đăng nhập `admin` → tab **Tài khoản** → **Thêm tài khoản**: `quay.02`, họ tên "Nhân viên quầy 2", vai trò Máy bán vé, mật khẩu `TamThoi#2026` (hai lần) | Dòng mới, trạng thái "Hoạt động, phải đổi mật khẩu"; nhật ký có `USER_CREATE` | [ ] |
 | D-12.2 | Đăng xuất, đăng nhập `quay.02 / TamThoi#2026` | Hộp thoại bắt đổi mật khẩu hiện ngay; bấm Hủy thì quay về màn hình đăng nhập | [ ] |
 | D-12.3 | Đăng nhập lại, đổi mật khẩu thành `QuayMoi#2026` | Vào được **Máy bán vé**; thanh dưới hiện "Máy bán vé (Nhân viên quầy 2)" | [ ] |
-| D-12.4 | Cắm **demo-08** → tab con **Tài khoản hành khách** → **Nhập PIN để mở** (PIN `123456`) | "Hành khách chưa có tài khoản" | [ ] |
+| D-12.4 | Cắm **demo-08** → tab con **Tài khoản hành khách** → **Nhập PIN để mở** (PIN `246810`) | "Hành khách chưa có tài khoản" | [ ] |
 | D-12.5 | Nhập tên `bui.khanh`, mật khẩu `HanhKhach#1` (hai lần) → **Tạo tài khoản**; rút thẻ | Báo đã tạo tài khoản | [ ] |
 | D-12.6 | Đăng xuất, đăng nhập `bui.khanh / HanhKhach#1` | Chỉ có tab **Thẻ của tôi**, không có khe thẻ; thấy VB26000008, số dư, thời điểm đồng bộ, lịch sử giao dịch và chuyến đi | [ ] |
 | D-12.7 | **Báo mất thẻ này** → nhập lý do → nhập sai mật khẩu, rồi nhập đúng | Lần sai bị từ chối, thẻ không đổi; lần đúng: trạng thái "Báo mất", nút báo mất tắt | [ ] |

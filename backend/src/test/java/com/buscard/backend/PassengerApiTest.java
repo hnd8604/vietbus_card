@@ -74,16 +74,16 @@ class PassengerApiTest extends ApiTestSupport {
     @Test
     void invalidDataIsRejected() throws Exception {
         for (Map<String, Object> bad : new Map[] {
-                passengerBody(" ", Category.NORMAL), passengerBody("A", null), passengerBody("ễ".repeat(90), Category.NORMAL)}) {
+                passengerBody(" ", Category.NORMAL), passengerBody("An", null), passengerBody("ễ".repeat(90), Category.NORMAL)}) {
             post(ADMIN, "/api/passengers", bad).expect(400);
         }
-        Map<String, Object> badPhone = passengerBody("A", Category.NORMAL);
+        Map<String, Object> badPhone = passengerBody("An", Category.NORMAL);
         badPhone.put("phone", "abc");
         post(ADMIN, "/api/passengers", badPhone).expect(400);
-        Map<String, Object> future = passengerBody("A", Category.NORMAL);
+        Map<String, Object> future = passengerBody("An", Category.NORMAL);
         future.put("dateOfBirth", "2999-01-01");
         post(ADMIN, "/api/passengers", future).expect(400);
-        Map<String, Object> badCategory = passengerBody("A", Category.NORMAL);
+        Map<String, Object> badCategory = passengerBody("An", Category.NORMAL);
         badCategory.put("category", "VIP");
         post(ADMIN, "/api/passengers", badCategory).expect(400);
     }

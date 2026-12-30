@@ -35,9 +35,10 @@ public class CardStatusException extends RuntimeException {
             case CardConstants.SW_PASS_WRONG_ROUTE -> "Vé tháng không áp dụng cho tuyến này";
             case CardConstants.SW_BALANCE_LIMIT -> "Vượt hạn mức số dư của thẻ";
             case CardConstants.SW_ISSUER_AUTH_FAILED -> "Xác thực nhà phát hành thất bại";
-            case CardConstants.SW_PIN_BLOCKED -> "Mã PIN đã bị khóa (sai quá 5 lần)";
+            case CardConstants.SW_PIN_BLOCKED -> "Mã PIN đã bị khóa (nhập sai " + CardConstants.PIN_TRY_LIMIT + " lần)";
             case CardConstants.SW_SECURITY_STATUS -> "Cần xác thực mã PIN";
             case CardConstants.SW_CONDITIONS -> "Thao tác không hợp lệ ở trạng thái thẻ hiện tại";
+            case CardConstants.SW_PIN_UNCHANGED -> "PIN mới phải khác PIN đang dùng";
             case CardConstants.SW_NO_RECORD -> "Thẻ chưa có giao dịch nào";
             case 0x6700 -> "Sai độ dài dữ liệu";
             case 0x6A80 -> "Dữ liệu không hợp lệ";

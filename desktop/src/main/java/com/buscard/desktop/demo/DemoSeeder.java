@@ -50,7 +50,9 @@ import javax.imageio.ImageIO;
  */
 public final class DemoSeeder {
 
-    static final String PIN = "123456";
+    /** PIN quầy đặt lúc phát hành; mỗi hành khách đổi sang {@link #PIN} ở máy bán vé. */
+    static final String FIRST_PIN = "123456";
+    static final String PIN = "246810";
     static final int DAYS = 7;
     /** Thẻ không được nạp thêm ngừng đi xe khi xuống dưới mức này: học sinh vẫn trả được tuyến 01/32, không trả được tuyến 86. */
     static final long LOW_CARD_FLOOR = 8_000;
@@ -223,7 +225,15 @@ public final class DemoSeeder {
         PassengerProfile profile = new PassengerProfile(p.name(), p.dob(), p.phone(), p.category());
         long passengerId = admin.admin.savePassenger(null, profile, photo(p.name(), p.category())).id();
         BusCardClient c = r.card.insertInto(admin);
-        admin.admin.issue(c, p.cardId(), p.expiry(), passengerId, PIN);
+        // Không phát hành được thẻ đã quá hạn: phát hành còn hạn đến hôm nay rồi Admin chỉnh hạn trên chip.
+        boolean expired = p.expiry().isBefore(today);
+        admin.admin.issue(c, p.cardId(), expired ? today : p.expiry(), passengerId, FIRST_PIN);
+        kiosk.kiosk.changePin(r.card.insertInto(kiosk), FIRST_PIN, PIN);
+        if (expired) {
+            c = r.card.insertInto(admin);
+            c.updateParams(admin.backend.issuer(), p.category(), p.expiry());
+            admin.backend.syncCard(c.getInfo());
+        }
         r.card.eject();
         System.out.printf("  %-8s %s  %-16s %s%n", p.slot(), p.cardId(), p.name(), p.note());
         return r;

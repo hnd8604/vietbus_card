@@ -88,6 +88,9 @@ public class CardService {
         if (!CARD_ID.matcher(cardId).matches()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Mã thẻ gồm 1-16 ký tự chữ, số, '-' hoặc '_'");
         }
+        if (cardExpiry.isBefore(today())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "cardExpiry: hạn thẻ đã qua");
+        }
         PublicKey key = parseCardKey(publicKeyBase64);
         String hash = Hashes.sha256Hex(key.getEncoded());
         if (cards.existsById(cardId)) {

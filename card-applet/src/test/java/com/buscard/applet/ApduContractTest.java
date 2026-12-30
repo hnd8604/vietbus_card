@@ -256,12 +256,12 @@ class ApduContractTest {
         f.blockPin();
         f.client.unblockPin(ISSUER, "2468");
         assertNotEquals(CardState.ACTIVE, f.client.getInfo().state(),
-                "PERSONALIZED -> 5 wrong PINs -> UNBLOCK_PIN reached ACTIVE without ACTIVATE");
+                "PERSONALIZED -> 3 wrong PINs -> UNBLOCK_PIN reached ACTIVE without ACTIVATE");
     }
 
     @Test
     void adminLockAndUnlockMustNotLiftAPinLock() {
-        // Đặc tả 2: 5 lần sai PIN khóa thẻ; chỉ UNBLOCK_PIN (PIN mới) được gỡ khóa đó.
+        // Đặc tả 2: 3 lần sai PIN khóa thẻ; chỉ UNBLOCK_PIN (PIN mới) được gỡ khóa đó.
         CardFixture f = CardFixture.activeWithBalance(20_000);
         f.blockPin();
         f.client.setStatus(ISSUER, CardState.LOCKED);
@@ -417,8 +417,8 @@ class ApduContractTest {
 
     @Test
     void getInfoIsExactly52Bytes() {
-        assertEquals(52, CardFixture.installed().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
-        assertEquals(52, usedActiveCard().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
+        assertEquals(53, CardFixture.installed().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
+        assertEquals(53, usedActiveCard().raw(CardConstants.INS_GET_INFO, NONE).getData().length);
     }
 
     // ------------------------------------------------------------------ đầu vào PERSONALIZE
@@ -503,7 +503,7 @@ class ApduContractTest {
     @Test
     void hostConstantsMatchTheApplet() {
         assertEquals(CardConstants.PIN_TRY_LIMIT, BusCardApplet.PIN_TRY_LIMIT);
-        assertEquals(5, BusCardApplet.PIN_TRY_LIMIT);
+        assertEquals(3, BusCardApplet.PIN_TRY_LIMIT);
         assertEquals(CardConstants.PROFILE_MAX, BusCardApplet.PROFILE_MAX);
         assertEquals(CardConstants.PHOTO_CHUNK, BusCardApplet.PHOTO_CHUNK);
         assertEquals(CardConstants.PHOTO_MAX, BusCardApplet.PHOTO_MAX);
@@ -515,6 +515,7 @@ class ApduContractTest {
         assertEquals(CardConstants.SW_NOT_ON_BOARD, BusCardApplet.SW_NOT_ON_BOARD & 0xFFFF);
         assertEquals(CardConstants.SW_PASS_WRONG_ROUTE, BusCardApplet.SW_PASS_WRONG_ROUTE & 0xFFFF);
         assertEquals(CardConstants.SW_BALANCE_LIMIT, BusCardApplet.SW_BALANCE_LIMIT & 0xFFFF);
+        assertEquals(CardConstants.SW_PIN_UNCHANGED, BusCardApplet.SW_PIN_UNCHANGED & 0xFFFF);
         assertEquals(CardConstants.SW_ISSUER_AUTH_FAILED, BusCardApplet.SW_ISSUER_AUTH_FAILED & 0xFFFF);
         assertEquals(CardConstants.SW_PIN_BLOCKED, BusCardApplet.SW_PIN_BLOCKED & 0xFFFF);
         assertEquals(CardConstants.CardState.REVOKED.code, BusCardApplet.ST_REVOKED);

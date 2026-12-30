@@ -264,17 +264,26 @@ abstract class SpecSupport {
         return SEQ.incrementAndGet();
     }
 
+    /** Số thứ tự viết bằng chữ cái, để ghép vào họ tên (họ tên không được chứa chữ số). */
+    static String seqLetters() {
+        StringBuilder s = new StringBuilder();
+        for (int n = seq(); n > 0; n /= 26) {
+            s.append((char) ('a' + n % 26));
+        }
+        return s.toString();
+    }
+
     Map<String, Object> passengerBody(String name, String category) {
         Map<String, Object> m = new HashMap<>();
         m.put("fullName", name);
-        m.put("dateOfBirth", "1990-02-03");
+        m.put("dateOfBirth", "ELDERLY".equals(category) ? "1950-02-03" : "1990-02-03");
         m.put("phone", "0987654321");
         m.put("category", category);
         return m;
     }
 
     long passenger(String category) {
-        return post(ADMIN, "/api/passengers", passengerBody("Trần Thị Spec " + seq(), category)).expect(200).num("id");
+        return post(ADMIN, "/api/passengers", passengerBody("Trần Thị Spec " + seqLetters(), category)).expect(200).num("id");
     }
 
     Map<String, Object> cardBody(SimCard c, String category, Long passengerId, LocalDate expiry) {
@@ -297,6 +306,19 @@ abstract class SpecSupport {
         SimCard c = new SimCard(newCardId());
         post(ADMIN, "/api/cards", cardBody(c, category, p, expiry)).expect(200);
         c.passengerId = p;
+        return c;
+    }
+
+    /** Thẻ đã hết hạn từ hôm qua: Backend không nhận đăng ký hạn đã qua nên hạn được đổi sau, qua đồng bộ của Admin. */
+    SimCard expiredCard() {
+        SimCard c = newCard("NORMAL");
+        activate(c.id);
+        Map<String, Object> m = new HashMap<>();
+        m.put("state", "ACTIVE");
+        m.put("lockReason", "NONE");
+        m.put("category", "NORMAL");
+        m.put("cardExpiry", today().minusDays(1).toString());
+        put(ADMIN, "/api/cards/" + c.id + "/sync", m).expect(200);
         return c;
     }
 

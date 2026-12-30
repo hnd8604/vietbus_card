@@ -143,6 +143,15 @@ abstract class ApiTestSupport {
         return "BCT" + String.format("%07d", SEQ.incrementAndGet());
     }
 
+    /** Phần đuôi khác nhau mỗi lần, chỉ gồm chữ cái để ghép được vào họ tên. */
+    protected static String uniqueLetters() {
+        StringBuilder s = new StringBuilder();
+        for (int n = SEQ.incrementAndGet(); n > 0; n /= 26) {
+            s.append((char) ('a' + n % 26));
+        }
+        return s.toString();
+    }
+
     protected static int newRouteId() {
         return 20_000 + SEQ.incrementAndGet();
     }
@@ -150,7 +159,7 @@ abstract class ApiTestSupport {
     protected Map<String, Object> passengerBody(String name, Category category) {
         Map<String, Object> m = new HashMap<>();
         m.put("fullName", name);
-        m.put("dateOfBirth", "2001-05-20");
+        m.put("dateOfBirth", category == Category.ELDERLY ? "1950-05-20" : "2001-05-20");
         m.put("phone", "0912345678");
         m.put("category", category == null ? null : category.name());
         return m;

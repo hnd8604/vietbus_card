@@ -123,7 +123,7 @@ class CardIssuanceApiTest extends ApiTestSupport {
 
     @Test
     void theListCanBeFilteredByIssuedOrNot() throws Exception {
-        String tag = "Lọc" + System.nanoTime();
+        String tag = "Lọc" + uniqueLetters();
         long without = newPassenger(tag + " Không", Category.NORMAL);
         long with = newPassenger(tag + " Có", Category.NORMAL);
         post(ADMIN, "/api/cards", cardBody(newCardId(), RsaKeys.toBase64(RsaKeys.generate1024().getPublic()),

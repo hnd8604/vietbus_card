@@ -131,7 +131,7 @@ class SpecSessionSafetyTest extends SpecSupport {
             app.slots.insertSavedSimulatedCard("BC01");
             String now = workingPin();
             assertTrue(now.equals(current) || now.equals(next));
-            assertEquals(5, info().pinTriesRemaining(), "an interrupted change must not use up PIN tries");
+            assertEquals(3, info().pinTriesRemaining(), "an interrupted change must not use up PIN tries");
         }
     }
 
@@ -183,7 +183,7 @@ class SpecSessionSafetyTest extends SpecSupport {
         issued("BC02", Category.NORMAL, 0);
         BusCardClient a = issued("BC01", Category.NORMAL, 0, PHOTO_OLD);
         app.profiles.unlock(a, PIN);
-        assertEquals(5, a.getInfo().pinTriesRemaining());
+        assertEquals(3, a.getInfo().pinTriesRemaining());
         app.kiosk.history(a);
 
         app.slots.eject();
@@ -210,9 +210,9 @@ class SpecSessionSafetyTest extends SpecSupport {
             assertThrows(ServiceException.class, () -> app.kiosk.verifyPin(card, bad));
             assertThrows(ServiceException.class, () -> app.kiosk.topUp(card, "10000", bad, AT));
         }
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
         int signs = server.signRequests.size();
-        for (int i = 4; i >= 1; i--) {
+        for (int i = 2; i >= 1; i--) {
             CardStatusException e = assertThrows(CardStatusException.class,
                     () -> app.kiosk.topUp(card, "10000", "0000", AT));
             assertEquals(i, e.pinTriesRemaining());
@@ -220,25 +220,25 @@ class SpecSessionSafetyTest extends SpecSupport {
         assertEquals(signs, server.signRequests.size(), "nothing is signed for a wrong PIN");
         assertEquals(50_000, info().balance());
         app.kiosk.verifyPin(card, PIN);
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
     }
 
     @Test
-    void fifthWrongPinThroughProfileRestoreIsKnownToTheBackend() {
+    void thirdWrongPinThroughProfileRestoreIsKnownToTheBackend() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(RuntimeException.class, () -> app.admin.restoreProfile(card, "0000"));
         }
         assertEquals(CardState.LOCKED, info().state());
         assertEquals("LOCKED", server.cards.get("BC01").state,
-                "spec 1/2: the card is locked after 5 wrong PINs, the backend must show it");
+                "spec 1/2: the card is locked after 3 wrong PINs, the backend must show it");
     }
 
     @Test
     void pinLockWhileOfflineReachesTheBackendAtTheNextKioskContact() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
         server.setDown(true);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         }
         server.setDown(false);
@@ -266,14 +266,15 @@ class SpecSessionSafetyTest extends SpecSupport {
             long p = server.addPassenger("Bí Mật", Category.NORMAL, PHOTO_OLD);
             BusCardClient card = blank("secret");
             app.admin.issue(card, "SEC1", EXPIRY, p, first);
-            app.kiosk.topUp(card, "50000", first, AT);
             app.kiosk.changePin(card, first, second);
+            app.kiosk.topUp(card, "50000", second, AT);
             for (String wrong : new String[] {first, third}) {
                 messages.add(assertThrows(RuntimeException.class, () -> app.kiosk.verifyPin(card, wrong))
                         .getMessage());
             }
             app.admin.resetPin(card, third);
-            app.profiles.unlock(card, third);
+            app.kiosk.changePin(card, third, first);
+            app.profiles.unlock(card, first);
             server.setDown(true);
             in(card, 1, 0, AT); // xếp hàng ngoại tuyến
             app.slots.eject();

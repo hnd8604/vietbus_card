@@ -73,6 +73,8 @@ public class BusCardApplet extends Applet implements AppletConstants {
     final byte[] lastRecord;
 
     final OwnerPIN pin;
+    /** 1: PIN hiện tại do bên phát hành đặt (cá nhân hóa, UNBLOCK_PIN), chủ thẻ chưa tự đổi. CHANGE_PIN đưa về 0. */
+    byte pinChangeRequired;
     final byte[] pinSalt;
     final byte[] wrappedDek;
 

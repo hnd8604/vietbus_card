@@ -67,7 +67,7 @@ class RoleMatrixSpecTest extends SpecSupport {
         long p = passengerId;
         Map<String, Object> reason = Map.of("reason", "kiểm thử quyền");
         List<Endpoint> e = new ArrayList<>();
-        e.add(new Endpoint("POST", "/api/passengers", () -> passengerBody("Người Mới " + seq(), "NORMAL"), ADMIN_ONLY));
+        e.add(new Endpoint("POST", "/api/passengers", () -> passengerBody("Người Mới " + seqLetters(), "NORMAL"), ADMIN_ONLY));
         // Q2: máy bán vé mất quyền xem danh sách và cần phiên chủ thẻ (ở đây không có) để xem một hành khách hoặc lịch sử thẻ
         e.add(new Endpoint("GET", "/api/passengers?q=&page=0&size=5", null, ADMIN_ONLY));
         e.add(new Endpoint("GET", "/api/passengers/" + p, null, ADMIN_ONLY));
@@ -297,6 +297,7 @@ class RoleMatrixSpecTest extends SpecSupport {
         long p = passenger("NORMAL");
         asHolderOfPassenger(p, "NORMAL"); // Q2
         Map<String, Object> body = passengerBody("Đã Đổi Tên", "NORMAL");
+        body.put("dateOfBirth", "1950-02-03"); // đủ tuổi, để chỉ còn quyền quyết định
         assertEquals("Đã Đổi Tên", put(KIOSK, "/api/passengers/" + p, body).expect(200).text("fullName"));
         body.put("category", "ELDERLY");
         put(KIOSK, "/api/passengers/" + p, body).expect(403);

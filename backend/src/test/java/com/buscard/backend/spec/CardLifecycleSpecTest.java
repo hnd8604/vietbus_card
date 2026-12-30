@@ -31,11 +31,7 @@ class CardLifecycleSpecTest extends SpecSupport {
         Map<String, Supplier<SimCard>> m = new LinkedHashMap<>();
         m.put("NOT_ACTIVATED", () -> newCard("NORMAL"));
         m.put("ACTIVE", this::activeCard);
-        m.put("EXPIRED", () -> {
-            SimCard c = newCard("NORMAL", today().minusDays(1));
-            activate(c.id);
-            return c;
-        });
+        m.put("EXPIRED", this::expiredCard);
         m.put("CHIP_LOCKED", () -> {
             SimCard c = activeCard();
             sync(KIOSK, c.id, "LOCKED", "PIN").expect(200);

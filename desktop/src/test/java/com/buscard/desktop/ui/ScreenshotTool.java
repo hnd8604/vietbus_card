@@ -32,7 +32,8 @@ import javax.swing.SwingUtilities;
  */
 public final class ScreenshotTool {
 
-    private static final String PIN = "123456";
+    private static final String FIRST_PIN = "123456";
+    private static final String PIN = "147258";
     private static final Dimension SIZE = new Dimension(1280, 820);
 
     private static Path out;
@@ -161,7 +162,8 @@ public final class ScreenshotTool {
 
         app.slots.insertSavedSimulatedCard("slot_2");
         BusCardClient b = app.slots.getClient();
-        app.admin.issue(b, "BC2026000002", expiry, normal, PIN);
+        app.admin.issue(b, "BC2026000002", expiry, normal, FIRST_PIN);
+        app.kiosk.changePin(b, FIRST_PIN, PIN);
         app.kiosk.topUp(b, "500000", PIN, now);
         app.kiosk.buyPass(b, app.kiosk.planPass(b, PassType.INTERLINE, null, LocalDate.now()), false, PIN, now);
         server.failNext("POST /api/transactions", 409);
@@ -169,14 +171,16 @@ public final class ScreenshotTool {
 
         app.slots.insertSavedSimulatedCard("slot_3");
         BusCardClient c = app.slots.getClient();
-        app.admin.issue(c, "BC2026000003", expiry, normal, PIN);
+        app.admin.issue(c, "BC2026000003", expiry, normal, FIRST_PIN);
+        app.kiosk.changePin(c, FIRST_PIN, PIN);
         app.kiosk.topUp(c, "300000", PIN, now);
         app.kiosk.buyPass(c, app.kiosk.planPass(c, PassType.SINGLE_ROUTE, 32, LocalDate.now()), false, PIN, now);
         server.cards.get("BC2026000003").passengerId = null;
 
         app.slots.insertSavedSimulatedCard("slot_1");
         BusCardClient a = app.slots.getClient();
-        app.admin.issue(a, "BC2026000001", expiry, student, PIN);
+        app.admin.issue(a, "BC2026000001", expiry, student, FIRST_PIN);
+        app.kiosk.changePin(a, FIRST_PIN, PIN);
         app.kiosk.topUp(a, "30000", PIN, now);
         app.terminal.tapIn(a, app.routes.find(1), app.routes.find(1).stations().get(0), now);
         app.terminal.tapIn(a, app.routes.find(86), app.routes.find(86).stations().get(0), now);

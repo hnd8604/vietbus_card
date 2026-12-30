@@ -16,7 +16,10 @@ import org.junit.jupiter.api.io.TempDir;
 /** Toàn bộ chồng service với backend HTTP giả và thẻ mô phỏng thật; dữ liệu đặt trong thư mục tạm. */
 public abstract class DesktopTest {
 
-    protected static final String PIN = "123456";
+    /** PIN quầy đặt lúc phát hành. */
+    protected static final String FIRST_PIN = "123456";
+    /** PIN chủ thẻ tự đặt ở lần dùng đầu. */
+    protected static final String PIN = "147258";
     protected static final LocalDate TODAY = LocalDate.now();
     protected static final LocalDateTime NOW = LocalDateTime.now().withSecond(0).withNano(0);
     protected static final LocalDate EXPIRY = TODAY.plusYears(5);
@@ -57,11 +60,18 @@ public abstract class DesktopTest {
     protected BusCardClient issued(String cardId, Category category, long balance, byte[] photo) {
         long passenger = server.addPassenger("Hành khách " + cardId, category, photo);
         BusCardClient client = blank(cardId);
-        app.admin.issue(client, cardId, EXPIRY, passenger, PIN);
+        app.admin.issue(client, cardId, EXPIRY, passenger, FIRST_PIN);
+        ownPin(client, FIRST_PIN, PIN);
         if (balance > 0) {
             app.kiosk.topUp(client, String.valueOf(balance), PIN, NOW);
         }
         return client;
+    }
+
+    /** Chủ thẻ đổi PIN quầy đặt sang PIN của mình (đặc tả 2), điều kiện để dùng máy bán vé. */
+    protected static void ownPin(BusCardClient client, String first, String own) {
+        client.verifyPin(first);
+        client.changePin(own);
     }
 
     protected Route route(int id) {

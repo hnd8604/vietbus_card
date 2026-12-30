@@ -114,14 +114,14 @@ Tắt Backend và Desktop trước khi seed. Script sao lưu database `buscard` 
 | `demo-13` | `VB26000013`, danh sách đen | từ chối thẻ trong danh sách đen |
 | `demo-14` | `VB26000014`, hết hạn hôm qua | từ chối thẻ hết hạn |
 
-Các thẻ `demo-04`..`demo-09` (người cao tuổi, người khuyết tật, vé liên tuyến, tuyến 86 theo chặng...) tạo số liệu cho *Báo cáo* và *Chuyến đi*. Mọi thẻ có PIN `123456`.
+Các thẻ `demo-04`..`demo-09` (người cao tuổi, người khuyết tật, vé liên tuyến, tuyến 86 theo chặng...) tạo số liệu cho *Báo cáo* và *Chuyến đi*. Mọi thẻ có PIN `246810` (quầy phát hành với `123456`, hành khách đã đổi lần đầu).
 
 ## Demo nhanh 10 tính năng
 
 Chạy Backend, rồi Desktop, đăng nhập `admin`:
 
 1. **Phát hành & quản lý:** *Hành khách và thẻ* → *Đăng ký hành khách* (có ảnh) → *Phát hành thẻ...*: app chuyển sang *Thẻ đang cắm* với hành khách điền sẵn. Cắm *Thẻ ảo Slot 1* (thẻ trắng) → nhập PIN hai lần → *Phát hành và kích hoạt*. Chọn một thẻ ở *Hành khách và thẻ* để khóa, báo mất (không cần thẻ), thu hồi; *Cấp lại...* mở *Thay thẻ mất hoặc hỏng*, chuyển số dư và vé tháng sang thẻ trắng khác.
-2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. Nhập sai 5 lần thì thẻ khóa; mở bằng *Mở khóa PIN* (giữ PIN cũ) hoặc *Đặt lại PIN* ở *Thẻ đang cắm*. Quẹt thẻ không hỏi PIN.
+2. **PIN:** *Máy bán vé* → *Đổi mã PIN*. PIN do quầy đặt phải đổi trước khi dùng máy bán vé; PIN mới phải khác PIN cũ và không dễ đoán. Nhập sai 3 lần thì thẻ khóa; mở bằng *Mở khóa PIN* (giữ PIN cũ) hoặc *Đặt lại PIN* ở *Thẻ đang cắm*. Quẹt thẻ không hỏi PIN.
 3. **Hồ sơ mã hóa:** *Máy bán vé* → *Hồ sơ hành khách* → *Nhập PIN để xem hồ sơ*, sửa, chọn ảnh, lưu (ghi lên chip và Backend).
 4. **Ví:** *Máy bán vé* → nạp tiền (cần PIN, Backend ký). Số dư dưới 20.000 đ có cảnh báo ở máy bán vé và máy quẹt. *Lịch sử giao dịch* xem sau khi nhập PIN.
 5. **Quẹt thẻ:** *Máy quẹt trên xe*, chọn tuyến 01 (đồng giá, trừ khi lên) hoặc 86 (theo chặng, trừ khi xuống theo số trạm). Học sinh - sinh viên giảm 50 %, người cao tuổi và người khuyết tật miễn phí. Quên quẹt xuống thì lần lên sau bị thu giá tối đa của tuyến cũ.
@@ -135,7 +135,7 @@ Chạy Backend, rồi Desktop, đăng nhập `admin`:
 
 | INS | Lệnh | Điều kiện |
 |---|---|---|
-| 10 | GET_INFO — 52 byte thông tin công khai | — |
+| 10 | GET_INFO — 53 byte thông tin công khai | — |
 | 11 | GET_PUBLIC_KEY | đã cá nhân hóa |
 | 12 | INTERNAL_AUTH — P1=00: ký challenge ‖ cardId ‖ txCounter; P1=01: ký challenge ‖ cardId ‖ txCounter ‖ 01 | đã cá nhân hóa; P1=01 thêm PIN trong phiên |
 | 13 | GET_CHALLENGE — cho 1 lệnh issuer | — |
@@ -156,7 +156,7 @@ Mọi lệnh thay đổi số dư trả về bản ghi 40 byte + chữ ký RSA c
 
 `flags` của TAP_IN / TAP_OUT: bit `0x01` PASS_USED = chính lượt đi này được vé tháng chi trả (không nói gì về chuyến quên quẹt trước đó); bit `0x02` PENALTY = số tiền có cộng phí phạt của chuyến theo chặng bị quên quẹt xuống. Bản ghi BUY_PASS thì `flags` là mã loại vé đã mua (`1` một tuyến, `2` liên tuyến); phía host đọc bằng `TxRecord.purchasedPassType()`, còn `passUsed()` / `penaltyApplied()` luôn `false` với bản ghi mua vé.
 
-Status word riêng: `6A90` không đủ số dư · `6A91` thẻ hết hạn · `6A92` thẻ bị khóa/thu hồi · `6A93` chưa quẹt lên · `6A94` vé tháng sai tuyến · `6A95` vượt hạn mức · `6A96` sai chữ ký issuer · `6A88` thẻ chưa có giao dịch nào · `63Cx` sai PIN còn x lần · `6983` PIN bị khóa.
+Status word riêng: `6A90` không đủ số dư · `6A91` thẻ hết hạn · `6A92` thẻ bị khóa/thu hồi · `6A93` chưa quẹt lên · `6A94` vé tháng sai tuyến · `6A95` vượt hạn mức · `6A96` sai chữ ký issuer · `6A88` thẻ chưa có giao dịch nào · `63Cx` sai PIN còn x lần · `6A97` PIN mới trùng PIN đang dùng · `6983` PIN bị khóa.
 
 Quy tắc thẻ:
 - TOP_UP và BUY_PASS cần PIN + chữ ký issuer trên challenge vừa lấy (`GET_CHALLENGE`). Dữ liệu BUY_PASS: `passType(1) route(2) newExpiry(4) price(4) dateTime(6) ‖ chữ ký(128)`. Chữ ký sai hoặc thiếu (chỉ gửi phần payload) ⇒ `6A96`; chưa lấy challenge hoặc challenge đã dùng ⇒ `6985`. Mọi lần thử, kể cả thất bại, đều tiêu challenge; thẻ không đổi. Mục đích ký (ví dụ `TRANSFER`) đi theo `IssuerAuthority` truyền vào `BusCardClient.topUp` / `buyPass`.
@@ -165,7 +165,8 @@ Quy tắc thẻ:
 - PERSONALIZE / UPDATE_PARAMS từ chối đối tượng ngoài `0..3` bằng `6A80`, không ghi gì lên thẻ.
 - Vé tháng cho chuyến theo chặng được xét theo **ngày lên xe**: chuyến lên xe trong ngày cuối của vé và quẹt xuống sau nửa đêm vẫn miễn phí (TAP_OUT), giống như khi quên quẹt xuống.
 - Phí phạt: chuyến theo chặng chưa quẹt xuống được xét theo **ngày lên xe của chính chuyến đó**; vé tháng khi ấy phủ tuyến thì không phạt. Tổng phạt + giá vé tràn 32 bit hoặc vượt số dư ⇒ `6A90`. `6A94` chỉ khi vé tháng còn hạn nhưng không phủ tuyến này và số dư đủ trả phần phạt; thiếu tiền phạt ⇒ `6A90`.
-- Khóa PIN (sai 5 lần) chỉ gỡ bằng UNBLOCK_PIN (PIN mới, xóa hồ sơ) hoặc RESET_PIN_TRIES (payload rỗng: đặt lại số lần sai về 5, giữ PIN cũ, hồ sơ và ảnh); thẻ trở về trạng thái trước khi khóa (PERSONALIZED hoặc ACTIVE, không bao giờ ACTIVE nếu chưa ACTIVATE). SET_STATUS ACTIVE bị từ chối `6985` khi PIN đang bị khóa, kể cả khi Admin đã khóa đè lên; UNBLOCK_PIN và RESET_PIN_TRIES giữ nguyên khóa Admin. VERIFY_PIN trên thẻ thu hồi trả `6A92`.
+- Khóa PIN (sai 3 lần) chỉ gỡ bằng UNBLOCK_PIN (PIN mới, xóa hồ sơ) hoặc RESET_PIN_TRIES (payload rỗng: đặt lại số lần sai về 3, giữ PIN cũ, hồ sơ và ảnh); thẻ trở về trạng thái trước khi khóa (PERSONALIZED hoặc ACTIVE, không bao giờ ACTIVE nếu chưa ACTIVATE). SET_STATUS ACTIVE bị từ chối `6985` khi PIN đang bị khóa, kể cả khi Admin đã khóa đè lên; UNBLOCK_PIN và RESET_PIN_TRIES giữ nguyên khóa Admin. VERIFY_PIN trên thẻ thu hồi trả `6A92`.
+- Byte cuối của GET_INFO là cờ `pinChangeRequired`: bật khi PERSONALIZE và UNBLOCK_PIN (PIN do quầy đặt), tắt khi CHANGE_PIN; RESET_PIN_TRIES không đổi cờ. Chip chỉ báo cờ và từ chối PIN mới trùng PIN cũ (`6A97`); việc chặn nạp tiền, mua vé, hồ sơ, lịch sử khi cờ còn bật do máy bán vé (Desktop) thực hiện. Quẹt xe không bị chặn.
 - Ảnh ghi dở (rút thẻ giữa chừng): `BusCardClient.readPhoto()` trả `null`, không bao giờ đệm số 0.
 
 ## Ghi chú bảo mật và giới hạn

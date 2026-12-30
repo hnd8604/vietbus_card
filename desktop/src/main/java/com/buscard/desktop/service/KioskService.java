@@ -65,8 +65,12 @@ public class KioskService {
         return info.state() == CardState.ACTIVE && info.balance() < TerminalService.LOW_BALANCE;
     }
 
-    /** Xác minh PIN; nếu việc đó khóa thẻ thì báo cho backend. */
+    /**
+     * Xác minh PIN của chủ thẻ; nếu việc đó khóa thẻ thì báo cho backend. PIN do quầy đặt (nhân viên biết) không dùng
+     * được ở máy bán vé cho đến khi chủ thẻ tự đổi bằng {@link #changePin}.
+     */
     public void verifyPin(BusCardClient client, String pin) {
+        requireOwnPin(client.getInfo());
         verifier.verifyPin(client, pin);
     }
 
@@ -135,9 +139,17 @@ public class KioskService {
     }
 
     public void changePin(BusCardClient client, String oldPin, String newPin) {
-        Inputs.pin(newPin);
-        verifyPin(client, oldPin);
+        Inputs.ownPin(oldPin, newPin);
+        verifier.verifyPin(client, oldPin);
         client.changePin(newPin);
+    }
+
+    /** Thẻ đang dùng PIN do quầy đặt thì phải đổi PIN trước mọi thao tác cần PIN. */
+    static void requireOwnPin(CardInfo info) {
+        if (info.state() == CardState.ACTIVE && info.pinChangeRequired()) {
+            throw new ServiceException("PIN hiện tại do quầy đặt. Hành khách phải đổi mã PIN trước khi dùng thao tác "
+                    + "này");
+        }
     }
 
     /** Giao dịch và chuyến đi của thẻ có hồ sơ đã được mở khóa bằng PIN. */

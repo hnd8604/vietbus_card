@@ -62,6 +62,12 @@ public class AdminService {
         return photo == null ? saved : backend.passenger(saved.id());
     }
 
+    /** Hành khách khác đang dùng số điện thoại này, để người vận hành biết trước khi lưu (có thể đăng ký trùng người). */
+    public List<Passenger> othersWithPhone(String phone, Long exceptId) {
+        return backend.passengers(phone, 0, 50).items().stream()
+                .filter(p -> phone.equals(p.phone()) && !p.id().equals(exceptId)).toList();
+    }
+
     /** Gắn hành khách vào thẻ chưa có ai; hành khách phải có đối tượng của thẻ. */
     public Card linkPassenger(String cardId, long passengerId) {
         Card card = backend.card(cardId);
@@ -213,6 +219,9 @@ public class AdminService {
                                  String pin, List<String> steps) {
         if (expiry == null) {
             throw new ServiceException("Chưa có thời hạn thẻ");
+        }
+        if (expiry.isBefore(LocalDate.now())) {
+            throw new ServiceException("Hạn thẻ đã qua");
         }
         // Kiểm tra mọi thứ có thể lỗi về sau trước khi chip thay đổi không thể đảo ngược.
         if (backend.card(draft.cardId()) != null) {

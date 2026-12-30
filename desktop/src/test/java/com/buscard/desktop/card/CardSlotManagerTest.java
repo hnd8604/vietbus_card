@@ -21,7 +21,7 @@ class CardSlotManagerTest extends DesktopTest {
         var info = restarted.insertSavedSimulatedCard("BC01");
         assertEquals(50_000, info.balance());
         assertEquals(1, info.txCounter());
-        assertEquals(4, info.pinTriesRemaining());
+        assertEquals(2, info.pinTriesRemaining());
         assertThrows(CardStatusException.class, () -> restarted.getClient().readProfile(), "session is not restored");
     }
 

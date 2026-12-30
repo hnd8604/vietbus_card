@@ -36,7 +36,7 @@ Các lớp `*Commands` không giữ trạng thái: trường dữ liệu nằm h
 | Vé tháng | `passType` (0 không, 1 một tuyến, 2 liên tuyến), `passRoute`, `passExpiry` | 1 + 2 + 4 byte |
 | Chuyến hiện tại | `onBoard`, `tripRoute`, `tripStation`, `tripTime` | 1 + 2 + 2 + 6 byte |
 | Bản ghi cuối | `lastRecord` | 40 byte |
-| PIN | `OwnerPIN` (5 lần thử, tối đa 8 ký tự), `pinSalt` | 16 byte salt |
+| PIN | `OwnerPIN` (3 lần thử, tối đa 8 ký tự), `pinSalt`, `pinChangeRequired` (PIN do quầy đặt, chủ thẻ phải đổi) | 16 byte salt, 1 byte cờ |
 | Mã hóa | `wrappedDek` (DEK đã bọc bằng KEK) | 16 byte |
 | | `profileIv` + `profileCt` (hồ sơ ≤ 192 byte) | 16 + 192 byte |
 | | `photoIv` + `photoCt` (ảnh ≤ 37 × 224 = 8.288 byte) | 16 + 8.288 byte |
@@ -61,8 +61,8 @@ stateDiagram-v2
     [*] --> INSTALLED: install()
     INSTALLED --> PERSONALIZED: PERSONALIZE<br/>(sinh RSA, đặt PIN)
     PERSONALIZED --> ACTIVE: ACTIVATE (issuer ký)
-    ACTIVE --> LOCKED: SET_STATUS LOCKED (issuer)<br/>hoặc sai PIN 5 lần
-    PERSONALIZED --> LOCKED: sai PIN 5 lần
+    ACTIVE --> LOCKED: SET_STATUS LOCKED (issuer)<br/>hoặc sai PIN 3 lần
+    PERSONALIZED --> LOCKED: sai PIN 3 lần
     LOCKED --> ACTIVE: SET_STATUS ACTIVE (khóa Admin)<br/>UNBLOCK_PIN / RESET_PIN_TRIES (khóa PIN)
     LOCKED --> PERSONALIZED: UNBLOCK_PIN / RESET_PIN_TRIES<br/>(nếu bị khóa khi chưa kích hoạt)
     ACTIVE --> REVOKED: SET_STATUS REVOKED
@@ -87,7 +87,7 @@ Quy tắc khóa:
 
 | INS | Lệnh | Điều kiện | Dữ liệu vào | Dữ liệu ra |
 |---|---|---|---|---|
-| 10 | GET_INFO | — | — | 52 byte thông tin công khai |
+| 10 | GET_INFO | — | — | 53 byte thông tin công khai |
 | 11 | GET_PUBLIC_KEY | ≥ PERSONALIZED | — | `modLen(2) mod expLen(2) exp` |
 | 12 | INTERNAL_AUTH | ≥ PERSONALIZED; P1=01 cần PIN | challenge 8..32 byte | chữ ký 128 byte |
 | 13 | GET_CHALLENGE | — | — | 16 byte |
@@ -109,12 +109,12 @@ Quy tắc khóa:
 
 `dateTime` = `YYYY(2) MM(1) DD(1) HH(1) mm(1)`. **Thẻ không có đồng hồ**: máy đọc gửi thời gian trong lệnh, Backend đối soát thời gian khi nhận bản ghi.
 
-Cấu trúc GET_INFO (52 byte):
+Cấu trúc GET_INFO (53 byte):
 
 ```
 state(1) lockReason(1) cardId(16) cardExpiry(4) category(1) balance(4)
 passType(1) passRoute(2) passExpiry(4) onBoard(1) tripRoute(2) tripStation(2)
-tripTime(6) txCounter(4) pinTries(1) photoLen(2)
+tripTime(6) txCounter(4) pinTries(1) photoLen(2) pinChangeRequired(1)
 ```
 
 ## 4. Luồng phát hành thẻ
@@ -195,9 +195,9 @@ flowchart TD
 | Lệnh | Hành động trên khóa |
 |---|---|
 | VERIFY_PIN đúng | Mở DEK vào RAM cho phiên hiện tại |
-| CHANGE_PIN | Cần PIN; đặt PIN mới, salt mới, **bọc lại cùng DEK** ⇒ hồ sơ vẫn đọc được |
-| UNBLOCK_PIN (issuer) | PIN mới, salt mới, **DEK mới**; hồ sơ và ảnh cũ bị xóa (`profileLen = photoLen = 0`), host ghi lại từ Backend; gỡ khóa PIN |
-| RESET_PIN_TRIES (issuer) | Chỉ đặt lại bộ đếm số lần sai về 5; PIN, salt, DEK, hồ sơ, ảnh giữ nguyên; gỡ khóa PIN |
+| CHANGE_PIN | Cần PIN; PIN mới trùng PIN đang dùng ⇒ `6A97`; đặt PIN mới, salt mới, **bọc lại cùng DEK** ⇒ hồ sơ vẫn đọc được; tắt cờ `pinChangeRequired` |
+| UNBLOCK_PIN (issuer) | PIN mới, salt mới, **DEK mới**; hồ sơ và ảnh cũ bị xóa (`profileLen = photoLen = 0`), host ghi lại từ Backend; gỡ khóa PIN; bật cờ `pinChangeRequired` |
+| RESET_PIN_TRIES (issuer) | Chỉ đặt lại bộ đếm số lần sai về 3; PIN, salt, DEK, hồ sơ, ảnh giữ nguyên; gỡ khóa PIN |
 | PERSONALIZE | Như UNBLOCK_PIN, lần đầu |
 
 Các bước đổi PIN/DEK nằm trong một giao dịch nguyên tử của Java Card.
@@ -373,6 +373,7 @@ Luồng phiên chủ thẻ: máy bán vé lấy `GET /api/cards/{id}/challenge` 
 | `6A94` | Vé tháng sai tuyến |
 | `6A95` | Vượt hạn mức số dư |
 | `6A96` | Sai hoặc thiếu chữ ký issuer |
+| `6A97` | PIN mới trùng PIN đang dùng (CHANGE_PIN) |
 | `6A88` | Thẻ chưa có giao dịch nào (GET_LAST_TX) |
 | `63Cx` | Sai PIN, còn x lần |
 | `6983` | PIN bị khóa |

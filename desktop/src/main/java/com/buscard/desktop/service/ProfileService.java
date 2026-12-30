@@ -33,6 +33,7 @@ public class ProfileService {
     /** Xác minh PIN và tải hồ sơ cùng ảnh đã giải mã vào workspace. */
     public void unlock(BusCardClient client, String pin) {
         workspace.clear();
+        KioskService.requireOwnPin(client.getInfo());
         verifier.verifyPin(client, pin);
         reload(client);
     }

@@ -49,6 +49,8 @@ public final class KioskPanel extends CardPanel {
     private final SmartCardVisualPanel visual = new SmartCardVisualPanel();
     private final JLabel balance = new JLabel("-");
     private final JLabel lowBalance = new JLabel("Số dư thấp, vui lòng nạp thêm tiền");
+    private final JPanel firstPin = UiTheme.banner(new JLabel("Lần đầu dùng thẻ: đổi PIN do quầy đặt sang PIN của riêng "
+            + "bạn để dùng máy bán vé"), UiTheme.Tone.WARN, UiTheme.button("Đổi PIN ngay", this::onChangePin));
     private final JLabel passState = UiTheme.muted("Vé tháng: -");
 
     private final JTextField amount = new JTextField("100000", 12);
@@ -108,7 +110,12 @@ public final class KioskPanel extends CardPanel {
         tabs.addTab("Hồ sơ hành khách", profileTab());
         tabs.addTab("Lịch sử giao dịch", historyTab());
         tabs.addTab("Tài khoản hành khách", accountTab());
-        add(tabs, BorderLayout.CENTER);
+        JPanel center = new JPanel(new BorderLayout(0, 8));
+        center.setOpaque(false);
+        firstPin.setVisible(false);
+        center.add(firstPin, BorderLayout.NORTH);
+        center.add(tabs, BorderLayout.CENTER);
+        add(center, BorderLayout.CENTER);
 
         passType.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -275,6 +282,7 @@ public final class KioskPanel extends CardPanel {
         boolean issued = card != null && card.state() != CardState.INSTALLED;
         balance.setText(issued ? Money.format(card.balance()) : "-");
         lowBalance.setVisible(card != null && KioskService.isLow(card));
+        firstPin.setVisible(active && card.pinChangeRequired());
         passState.setText("Vé tháng: " + (issued
                 ? Labels.pass(card.passType(), card.passRoute(), card.passExpiry()) : "-"));
         if (newCard) {
@@ -342,7 +350,21 @@ public final class KioskPanel extends CardPanel {
 
     // ------------------------------------------------------------------ thao tác
 
+    /** Thẻ còn dùng PIN do quầy đặt: bắt đổi PIN trước, đổi xong mới làm tiếp {@code next}. */
+    private void withOwnPin(Runnable next) {
+        if (card != null && card.pinChangeRequired()) {
+            Dialogs.info(this, "PIN hiện tại do quầy đặt. Hãy đổi sang mã PIN của riêng bạn trước khi tiếp tục.");
+            changePin(next);
+        } else {
+            next.run();
+        }
+    }
+
     private void onTopUp() {
+        withOwnPin(this::askTopUp);
+    }
+
+    private void askTopUp() {
         String text = amount.getText();
         try {
             long value = Inputs.topUpAmount(text);
@@ -356,6 +378,10 @@ public final class KioskPanel extends CardPanel {
     }
 
     private void onBuyPass() {
+        withOwnPin(this::askBuyPass);
+    }
+
+    private void askBuyPass() {
         PassType type = (PassType) passType.getSelectedItem();
         Integer routeId = selectedRoute();
         withCard(c -> app.kiosk.planPass(c, type, routeId, LocalDate.now()), this::confirmPass);
@@ -389,9 +415,23 @@ public final class KioskPanel extends CardPanel {
     }
 
     private void onChangePin() {
+        changePin(() -> Dialogs.info(this, "Đã đổi mã PIN"));
+    }
+
+    private void changePin(Runnable done) {
         String oldPin = Dialogs.pin(this, "Nhập PIN hiện tại");
-        String newPin = oldPin == null ? null : Dialogs.pin(this, "Nhập PIN mới (4-8 chữ số)");
-        String again = newPin == null ? null : Dialogs.pin(this, "Nhập lại PIN mới");
+        String newPin = oldPin == null ? null : Dialogs.pin(this, "Nhập PIN mới (4-8 chữ số, khác PIN hiện tại, "
+                + "không dùng số giống nhau hoặc liên tiếp)");
+        if (newPin == null) {
+            return;
+        }
+        try {
+            Inputs.ownPin(oldPin, newPin);
+        } catch (RuntimeException e) {
+            Dialogs.error(this, Errors.describe(e));
+            return;
+        }
+        String again = Dialogs.pin(this, "Nhập lại PIN mới");
         if (again == null) {
             return;
         }
@@ -402,10 +442,14 @@ public final class KioskPanel extends CardPanel {
         withCard(c -> {
             app.kiosk.changePin(c, oldPin, newPin);
             return null;
-        }, done -> Dialogs.info(this, "Đã đổi mã PIN"));
+        }, ok -> done.run());
     }
 
     private void unlockThen(Runnable next) {
+        withOwnPin(() -> askUnlock(next));
+    }
+
+    private void askUnlock(Runnable next) {
         String pin = Dialogs.pin(this, "Nhập mã PIN của thẻ");
         if (pin != null) {
             withCard(c -> {

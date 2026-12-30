@@ -64,6 +64,10 @@
 - [x] P2. Mã thẻ tự sinh theo thứ tự, đọc được như mã sinh viên: `VB` + năm + chữ cái đối tượng + số thứ tự trong năm (`POST /api/cards/next-id`, `CardIdsTest`, `CardIssuanceApiTest`, `AdminServiceTest#issueWithoutAnIdGetsTheNextSequentialMeaningfulId`, E2E trên PostgreSQL `f1IssuedCards...`)
 - [x] P3. Admin đặt lại số lần nhập sai PIN, giữ PIN cũ và hồ sơ (APDU `RESET_PIN_TRIES` 0x23); gỡ khóa PIN xong áp lại khóa của Backend lên chip (`PinAndProfileTest`, `ApduContractTest`, `AdminServiceTest#resetPinTries*`, `SpecPanelsTest#adminResetsWrongPinTriesOnlyWhenThereAreSome`, E2E `f2AdminResetsTheWrongPinCount...`)
 - [x] P4. Máy bán vé: xem và sửa hồ sơ tách biệt; nhập PIN chỉ để xem, bấm "Thay đổi thông tin" mới sửa được, "Lưu thay đổi"/"Hủy" quay về chế độ xem (`SpecPanelsTest#kioskProfileIsReadOnlyUntilChangeIsPressed`)
+- [x] P5. Khóa thẻ sau 3 lần nhập sai PIN thay vì 5 (`PinAndProfileTest#theThirdWrongPin...`, `KioskServiceTest#thirdWrongPin...`, E2E `f2ChangePinThenThreeWrongPins...`)
+- [x] P6. Bắt đổi PIN do quầy đặt trước khi dùng máy bán vé; PIN mới khác PIN cũ (chip trả `6A97`) và không dễ đoán (`PinAndProfileTest`, `RulesTest`, `KioskServiceTest#issuedPinMustBeChanged...`, `SpecPanelsTest#kioskAsksForAnOwnPin...`, E2E `f2...`)
+- [x] P7. Kiểm tra dữ liệu hành khách và hạn thẻ ở cả Desktop lẫn Backend; hỏi lại khi trùng số điện thoại (`RulesTest`, `InputsTest`, `InputValidationSpecTest`)
+- [ ] P8. Chạy `scripts/e2e.sh` trên PostgreSQL sau P5-P7 (2026-12-30: Docker tắt, mới chạy E2E 25/25 với Backend dùng H2 tạm)
 
 ## Kiểm thử (agent test-writer, viết theo đặc tả)
 - [x] T1. Applet + common: biên, đường từ chối, tính nguyên tử, an toàn giao thức

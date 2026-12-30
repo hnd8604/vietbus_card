@@ -6,7 +6,7 @@ Tài liệu chuẩn bị trả lời giảng viên về 4 yêu cầu tối thi�
 |---|---|---|
 | 1 | Lên được giao diện cho phần mềm trên máy tính | Đã làm: ứng dụng Desktop Swing, 3 vai trò, 11 màn hình |
 | 2 | Ý tưởng chung, mô tả rõ ràng, chi tiết các chức năng | Đã làm: 10 chức năng, tài liệu [CHUC-NANG.md](CHUC-NANG.md) |
-| 3 | Tạo, thay đổi, kiểm tra mã PIN, giới hạn số lần nhập sai | Đã làm trên chip: `OwnerPIN`, sai 5 lần thì khóa thẻ |
+| 3 | Tạo, thay đổi, kiểm tra mã PIN, giới hạn số lần nhập sai | Đã làm trên chip: `OwnerPIN`, sai 3 lần thì khóa thẻ; PIN do quầy đặt phải đổi ở lần dùng đầu tiên |
 | 4 | Triển khai lưu thông tin lên thẻ | Đã làm: hồ sơ + ảnh mã hóa AES trên chip, khóa sinh từ PIN |
 
 Mục 5 ở cuối tài liệu giải thích phần code: APDU, cấu trúc applet, đi từng hàm quan trọng, câu hỏi về code.
@@ -21,7 +21,7 @@ Nhóm làm ứng dụng Desktop bằng **Java Swing + FlatLaf**. Ứng dụng m�
 
 ### Bố cục màn hình
 
-- **Thanh khe thẻ** (trên cùng): chọn khe thẻ ảo, nút *Cắm thẻ*, *Rút thẻ*, *Reset*; góc phải hiện mã thẻ, trạng thái, số dư và **"PIN còn x/5 lần"**.
+- **Thanh khe thẻ** (trên cùng): chọn khe thẻ ảo, nút *Cắm thẻ*, *Rút thẻ*, *Reset*; góc phải hiện mã thẻ, trạng thái, số dư và **"PIN còn x/3 lần"**.
 - **Thanh menu trái**: các tab theo vai trò đăng nhập.
 - **Hình thẻ** (`SmartCardVisualPanel`): vẽ thẻ VIETBUS PASS với trạng thái, số dư, mã thẻ, dòng "HỒ SƠ ĐANG MÃ HÓA AES".
 - **Thanh trạng thái** (dưới cùng): kết nối Backend, số giao dịch chờ đồng bộ, nút *Đồng bộ ngay*, *Đăng xuất*.
@@ -81,7 +81,7 @@ flowchart LR
 | # | Chức năng | Tóm tắt |
 |---|---|---|
 | 1 | Phát hành và quản lý thẻ | Đăng ký hành khách, phát hành, kích hoạt, khóa, cấp lại, thu hồi; danh sách đen |
-| 2 | Xác thực PIN | Đổi PIN, sai 5 lần khóa thẻ; chỉ hỏi PIN khi thao tác nhạy cảm, quẹt xe không cần PIN |
+| 2 | Xác thực PIN | Đổi PIN, sai 3 lần khóa thẻ, bắt đổi PIN lần đầu; chỉ hỏi PIN khi thao tác nhạy cảm, quẹt xe không cần PIN |
 | 3 | Thông tin hành khách | Họ tên, ngày sinh, SĐT, ảnh, đối tượng ưu tiên, mã hóa AES bằng khóa từ PIN |
 | 4 | Ví trả trước | Nạp tiền, xem số dư, lịch sử; cộng/trừ nguyên tử trên chip; cảnh báo số dư thấp |
 | 5 | Quẹt lên/xuống | Tuyến đồng giá trừ khi lên; tuyến theo chặng trừ khi xuống theo số trạm; giảm giá theo đối tượng |
@@ -104,14 +104,14 @@ Mô tả chi tiết từng chức năng, thao tác trên giao diện: [CHUC-NANG
 
 ### Trả lời ngắn
 
-PIN được **lưu và kiểm tra trên chip** bằng lớp chuẩn `javacard.framework.OwnerPIN` (5 lần thử, 4–8 chữ số). Không có lệnh nào đọc PIN ra khỏi thẻ. Sai **5 lần liên tiếp** thì thẻ tự chuyển sang trạng thái **LOCKED**, chỉ Admin mở được bằng lệnh có chữ ký của nhà phát hành.
+PIN được **lưu và kiểm tra trên chip** bằng lớp chuẩn `javacard.framework.OwnerPIN` (3 lần thử, 4–8 chữ số). Không có lệnh nào đọc PIN ra khỏi thẻ. Sai **3 lần liên tiếp** thì thẻ tự chuyển sang trạng thái **LOCKED**, chỉ Admin mở được bằng lệnh có chữ ký của nhà phát hành.
 
 ### Thông số
 
 | Thông số | Giá trị | Ở đâu |
 |---|---|---|
 | Độ dài | 4–8 chữ số | `PIN_MIN = 4`, `PIN_MAX = 8` trong [AppletConstants.java](../card-applet/src/main/java/com/buscard/applet/AppletConstants.java); Desktop kiểm tra `\d{4,8}` trong `Inputs.pin()` |
-| Số lần thử | 5 | `PIN_TRY_LIMIT = 5`, `new OwnerPIN(PIN_TRY_LIMIT, PIN_MAX)` trong [BusCardApplet.java](../card-applet/src/main/java/com/buscard/applet/BusCardApplet.java) |
+| Số lần thử | 3 | `PIN_TRY_LIMIT = 3`, `new OwnerPIN(PIN_TRY_LIMIT, PIN_MAX)` trong [BusCardApplet.java](../card-applet/src/main/java/com/buscard/applet/BusCardApplet.java) |
 | Bộ đếm lần sai | Lưu trong EEPROM | Rút thẻ, tắt máy không làm mất số lần sai |
 
 ### Các lệnh APDU về PIN
@@ -131,7 +131,7 @@ Ví dụ APDU kiểm tra PIN `1234`:
 ```
 Gửi:   80 20 00 00 04 31 32 33 34 00     (CLA INS P1 P2 Lc "1234" Le)
 Nhận:  90 00   PIN đúng
-       63 C4   sai, còn 4 lần
+       63 C2   sai, còn 2 lần
        69 83   PIN đã bị khóa
 ```
 
@@ -139,7 +139,7 @@ Nhận:  90 00   PIN đúng
 
 - Admin vào *Quản trị thẻ*, cắm thẻ trắng, chọn hành khách, nhập **"Mã PIN ban đầu"**, bấm *Phát hành và kích hoạt*.
 - Desktop gửi PERSONALIZE kèm PIN. Thẻ: đặt PIN vào `OwnerPIN`, sinh `salt` 16 byte ngẫu nhiên, sinh khóa dữ liệu DEK ngẫu nhiên và bọc DEK bằng khóa sinh từ PIN (xem mục 4), sinh cặp khóa RSA.
-- Hành khách nhận thẻ rồi đổi PIN riêng tại máy bán vé.
+- Hành khách nhận thẻ rồi **phải** đổi PIN riêng tại máy bán vé: thẻ bật cờ `pinChangeRequired`, khi cờ còn bật máy bán vé không cho nạp tiền, mua vé, xem hồ sơ hay lịch sử. Quẹt xe vẫn được.
 
 ### 3.2. Kiểm tra PIN (VERIFY_PIN)
 
@@ -152,31 +152,31 @@ flowchart TD
     T -- 0 --> E1
     T -- còn --> K{"OwnerPIN.check() đúng?"}
     K -- "sai, còn x lượt" --> E3["63Cx: sai, còn x lần"]
-    K -- "sai lần thứ 5" --> L["state = LOCKED<br/>lockReason = PIN"] --> E1
-    K -- đúng --> D["Bộ đếm về 5<br/>Mở khóa dữ liệu DEK cho phiên"]
+    K -- "sai lần thứ 3" --> L["state = LOCKED<br/>lockReason = PIN"] --> E1
+    K -- đúng --> D["Bộ đếm về 3<br/>Mở khóa dữ liệu DEK cho phiên"]
 ```
 
 - PIN sai độ dài (ngắn hơn 4, dài hơn 8) bị thẻ từ chối ngay (`63Cx`), không mở phiên. Trên giao diện, Desktop chặn trước bằng kiểm tra "4-8 chữ số" nên lệnh sai độ dài không tới được thẻ.
-- Nhập đúng thì bộ đếm trở lại 5/5.
+- Nhập đúng thì bộ đếm trở lại 3/3.
 - **Phiên PIN** chỉ kéo dài tới khi rút thẻ hoặc chọn lại applet: `select()`/`deselect()` gọi `clearSession()` xóa cờ đã xác thực và khóa AES trong RAM. Nhập sai một lần cũng kết thúc phiên đang mở.
 - Các lệnh nhạy cảm (đọc/sửa hồ sơ, đọc/ghi ảnh, nạp tiền, mua vé tháng, đổi PIN) đều gọi `requirePin()`; chưa nhập PIN thì thẻ trả `6982`.
-- **Quẹt lên/xuống xe (TAP_IN/TAP_OUT) không gọi `requirePin()`**, nên vẫn chạy khi chưa nhập PIN, kể cả khi đã sai 4 lần.
+- **Quẹt lên/xuống xe (TAP_IN/TAP_OUT) không gọi `requirePin()`**, nên vẫn chạy khi chưa nhập PIN, kể cả khi đã sai 2 lần.
 
 ### 3.3. Đổi PIN (CHANGE_PIN)
 
-Trên giao diện: *Máy bán vé → Đổi mã PIN*: nhập PIN hiện tại → PIN mới (4–8 chữ số) → nhập lại PIN mới. Desktop kiểm tra hai lần nhập giống nhau, rồi gửi VERIFY_PIN (PIN cũ) và CHANGE_PIN (PIN mới).
+Trên giao diện: *Máy bán vé → Đổi mã PIN*: nhập PIN hiện tại → PIN mới (4–8 chữ số) → nhập lại PIN mới. Desktop kiểm tra hai lần nhập giống nhau, PIN mới khác PIN cũ và không dễ đoán (`1111`, `1234`...), rồi gửi VERIFY_PIN (PIN cũ) và CHANGE_PIN (PIN mới). Thẻ cũng tự từ chối PIN mới trùng PIN đang dùng (`6A97`).
 
 Trên thẻ, trong **một giao dịch nguyên tử** (`JCSystem.beginTransaction()` … `commitTransaction()`):
 1. Cập nhật `OwnerPIN` bằng PIN mới.
-2. Sinh `salt` mới.
+2. Sinh `salt` mới, tắt cờ `pinChangeRequired`.
 3. Bọc lại **cùng DEK cũ** bằng khóa sinh từ PIN mới.
 
 Vì DEK không đổi nên hồ sơ, ảnh đã mã hóa vẫn đọc được bằng PIN mới mà không phải mã hóa lại. Mất điện giữa chừng thì thẻ quay về PIN cũ, không bao giờ ở trạng thái nửa vời.
 
-### 3.4. Giới hạn 5 lần sai và mở khóa
+### 3.4. Giới hạn 3 lần sai và mở khóa
 
-1. Mỗi lần sai, giao diện báo **"Sai mã PIN, còn x lần thử"**, thanh trên cùng hiện **"PIN còn x/5 lần"**.
-2. Lần sai thứ 5: thẻ ghi `state = LOCKED`, `lockReason = PIN`, `stateBeforeLock = trạng thái cũ` (trong một giao dịch nguyên tử) và trả `6983`. Giao diện báo **"Mã PIN đã bị khóa (sai quá 5 lần)"**; Desktop báo ngay trạng thái lên Backend.
+1. Mỗi lần sai, giao diện báo **"Sai mã PIN, còn x lần thử"**, thanh trên cùng hiện **"PIN còn x/3 lần"**.
+2. Lần sai thứ 3: thẻ ghi `state = LOCKED`, `lockReason = PIN`, `stateBeforeLock = trạng thái cũ` (trong một giao dịch nguyên tử) và trả `6983`. Giao diện báo **"Mã PIN đã bị khóa (sai quá 3 lần)"**; Desktop báo ngay trạng thái lên Backend.
 3. Thẻ LOCKED bị từ chối mọi thao tác: nạp tiền, mua vé, **cả quẹt xe**.
 4. Mở khóa: Admin cắm thẻ, bấm **"Đặt lại PIN, ghi lại hồ sơ"**. Desktop xin Backend ký lệnh UNBLOCK_PIN trên thử thách ngẫu nhiên của thẻ. Thẻ kiểm tra chữ ký rồi đặt PIN mới, salt mới, **DEK mới**, và trở về đúng trạng thái trước khi khóa.
 5. Vì không có PIN cũ thì không mở được DEK cũ, hồ sơ và ảnh cũ trên chip bị xóa; Desktop ghi lại từ dữ liệu hành khách ở Backend.
@@ -185,24 +185,24 @@ Khóa do PIN và khóa do Admin là hai lý do khác nhau (`lockReason`): Admin 
 
 ### Demo (khoảng 2 phút)
 
-1. Đăng nhập `kiosk`, cắm thẻ đã phát hành. Góc phải hiện "PIN còn 5/5 lần".
-2. *Hồ sơ hành khách → Nhập PIN để xem hồ sơ*, nhập sai: báo "Sai mã PIN, còn 4 lần thử", góc phải thành 4/5.
-3. Nhập đúng: hồ sơ hiện ra, bộ đếm về 5/5.
+1. Đăng nhập `kiosk`, cắm thẻ đã phát hành. Góc phải hiện "PIN còn 3/3 lần".
+2. *Hồ sơ hành khách → Nhập PIN để xem hồ sơ*, nhập sai: báo "Sai mã PIN, còn 2 lần thử", góc phải thành 2/3.
+3. Nhập đúng: hồ sơ hiện ra, bộ đếm về 3/3.
 4. *Đổi mã PIN*: đổi sang PIN mới, rút thẻ, cắm lại, mở hồ sơ bằng PIN mới thành công (hồ sơ vẫn còn).
-5. Nhập sai 5 lần: trạng thái thẻ ở góc phải chuyển sang bị khóa; sang *Máy quẹt trên xe* quẹt thử, bị từ chối.
+5. Nhập sai 3 lần: trạng thái thẻ ở góc phải chuyển sang bị khóa; sang *Máy quẹt trên xe* quẹt thử, bị từ chối.
 6. Đăng nhập `admin`, *Quản trị thẻ → Đặt lại PIN, ghi lại hồ sơ*: thẻ hoạt động lại.
-7. Tab *Hàng đợi và APDU*: thấy lệnh `80 20 ...` (PIN được che) và các phản hồi `63C4`, `6983`.
+7. Tab *Hàng đợi và APDU*: thấy lệnh `80 20 ...` (PIN được che) và các phản hồi `63C2`, `6983`.
 
 ### Test tự động
 
-- [PinAndProfileTest.java](../card-applet/src/test/java/com/buscard/applet/PinAndProfileTest.java): sai lần 5 thì khóa, lần 4 thì chưa; đúng sau 4 lần sai trả lại đủ 5 lượt; số lần sai và khóa PIN **vẫn giữ sau khi khởi động lại trình mô phỏng**; PIN là tiền tố/mở rộng của PIN đúng bị coi là sai; đổi PIN giữ dữ liệu; quẹt xe vẫn chạy khi đã sai 4 lần.
+- [PinAndProfileTest.java](../card-applet/src/test/java/com/buscard/applet/PinAndProfileTest.java): sai lần 3 thì khóa, lần 2 thì chưa; đúng sau 2 lần sai trả lại đủ 3 lượt; số lần sai và khóa PIN **vẫn giữ sau khi khởi động lại trình mô phỏng**; PIN là tiền tố/mở rộng của PIN đúng bị coi là sai; đổi PIN giữ dữ liệu; quẹt xe vẫn chạy khi đã sai 2 lần.
 - [ApduContractTest.java](../card-applet/src/test/java/com/buscard/applet/ApduContractTest.java): lệnh nhạy cảm cần PIN, quẹt không cần; Admin mở khóa không gỡ được khóa PIN.
 
 ```bash
 mvn -o -q -pl card-applet test -Dtest='PinAndProfileTest,ApduContractTest'
 ```
 
-Kết quả chạy ngày 04/12/2026: `PinAndProfileTest` 78 test, `ApduContractTest` 164 test, đều đạt.
+Kết quả chạy ngày 30/12/2026: `PinAndProfileTest` 87 test, `ApduContractTest` 171 test, đều đạt.
 
 ### Câu hỏi có thể gặp
 
@@ -288,7 +288,7 @@ Sau đó hành khách xem/sửa ở *Máy bán vé → Hồ sơ hành khách →
 
 - **Sao không dùng thẳng khóa sinh từ PIN để mã hóa hồ sơ, mà phải qua DEK?** Nếu mã hóa thẳng bằng khóa từ PIN thì mỗi lần đổi PIN phải giải mã rồi mã hóa lại toàn bộ hồ sơ và ảnh (hơn 8 KB), chậm và dễ hỏng nếu rút thẻ giữa chừng. Bọc DEK thì đổi PIN chỉ cần bọc lại 16 byte.
 - **Salt để làm gì?** Để hai thẻ có cùng PIN vẫn có KEK khác nhau, và không thể dùng bảng tính sẵn SHA-256 của các PIN. Mỗi lần đổi PIN, salt cũng đổi.
-- **PIN chỉ 4–8 chữ số thì KEK có dễ đoán không?** Có, nếu kẻ tấn công đọc được EEPROM. Trên thẻ thật EEPROM không đọc trực tiếp được, và đường duy nhất là VERIFY_PIN, bị giới hạn 5 lần. KEK chỉ được tính **sau khi** `OwnerPIN` xác nhận PIN đúng. Hạn chế đã biết: JCardSim lưu ảnh thẻ ra đĩa không mã hóa (ghi trong [LUONG-APPLET.md mục 14](LUONG-APPLET.md#14-giới-hạn-đã-biết)).
+- **PIN chỉ 4–8 chữ số thì KEK có dễ đoán không?** Có, nếu kẻ tấn công đọc được EEPROM. Trên thẻ thật EEPROM không đọc trực tiếp được, và đường duy nhất là VERIFY_PIN, bị giới hạn 3 lần. KEK chỉ được tính **sau khi** `OwnerPIN` xác nhận PIN đúng. Hạn chế đã biết: JCardSim lưu ảnh thẻ ra đĩa không mã hóa (ghi trong [LUONG-APPLET.md mục 14](LUONG-APPLET.md#14-giới-hạn-đã-biết)).
 - **Sao đối tượng ưu tiên vừa nằm rõ vừa nằm trong hồ sơ mã hóa?** Máy quẹt cần biết đối tượng để giảm giá mà không hỏi PIN, nên có bản rõ (chỉ đổi được bằng lệnh UPDATE_PARAMS có chữ ký nhà phát hành). Bản trong hồ sơ thuộc thông tin cá nhân của hành khách.
 - **Sao không lưu lịch sử chuyến đi trên thẻ?** Bộ nhớ thẻ nhỏ; đề yêu cầu thẻ chỉ lưu thông tin cốt lõi. Thẻ giữ bản ghi giao dịch cuối có chữ ký, lịch sử đầy đủ ở Backend.
 - **Rút thẻ khi đang ghi thì sao?** Hồ sơ ghi trong một giao dịch nguyên tử nên giữ bản cũ. Ảnh ghi nhiều khối: nếu dở dang thì `BusCardClient.readPhoto()` trả `null` (không hiện ảnh hỏng); Admin ghi lại bằng *Ghi lại hồ sơ từ Backend*.
@@ -314,7 +314,7 @@ APDU (Application Protocol Data Unit, chuẩn ISO 7816-4) là gói tin trao đ�
 | Data | Lc byte | Dữ liệu | PIN, số tiền, payload + chữ ký... |
 | Le | 1 byte | Độ dài mong nhận | Luôn `00` (= nhận tối đa 256 byte) |
 
-**Phản hồi (Response APDU):** `Data` (có thể rỗng) + `SW1 SW2` (status word). `90 00` là thành công; các mã khác là lỗi, ví dụ `63 C4` sai PIN còn 4 lần, `6A 90` không đủ số dư. Bảng đầy đủ: [LUONG-APPLET.md mục 13](LUONG-APPLET.md#13-status-word).
+**Phản hồi (Response APDU):** `Data` (có thể rỗng) + `SW1 SW2` (status word). `90 00` là thành công; các mã khác là lỗi, ví dụ `63 C2` sai PIN còn 2 lần, `6A 90` không đủ số dư. Bảng đầy đủ: [LUONG-APPLET.md mục 13](LUONG-APPLET.md#13-status-word).
 
 **Chọn applet (SELECT):** trước mọi lệnh, máy đọc gửi
 
@@ -395,7 +395,7 @@ sequenceDiagram
     CL->>A: CHANGE_PIN 80 21 ...
     A-->>CL: 90 00
     CL-->>UI: xong → hộp thoại "Đã đổi mã PIN"
-    Note over UI: lỗi → Errors.describe() → CardStatusException.userMessage()<br/>"Sai mã PIN, còn 4 lần thử"
+    Note over UI: lỗi → Errors.describe() → CardStatusException.userMessage()<br/>"Sai mã PIN, còn 2 lần thử"
 ```
 
 | Lớp | Tệp | Việc |
@@ -464,7 +464,7 @@ Trả lỗi bằng `ISOException.throwIt(sw)`: JCRE bắt ngoại lệ và gửi
 
 ### 5.7. Đi từng hàm quan trọng
 
-#### `PinCommands.verifyPin`: giới hạn 5 lần sai
+#### `PinCommands.verifyPin`: giới hạn 3 lần sai
 
 ```java
 if (a.pin.getTriesRemaining() == 0) {
@@ -472,7 +472,7 @@ if (a.pin.getTriesRemaining() == 0) {
 }
 if (len < PIN_MIN || len > PIN_MAX || !a.pin.check(buf, ISO7816.OFFSET_CDATA, (byte) len)) {
     byte left = a.pin.getTriesRemaining();                      // OwnerPIN đã tự trừ 1
-    if (left == 0) {                                            // vừa sai lần thứ 5
+    if (left == 0) {                                            // vừa sai lần thứ 3
         JCSystem.beginTransaction();
         a.stateBeforeLock = a.state;
         a.state = ST_LOCKED;
@@ -490,7 +490,7 @@ a.dek.setKey(a.scratch, S_KEY);
 a.flags[1] = true;                                              // đánh dấu DEK đã mở
 ```
 
-Ý cần nói: `OwnerPIN.check()` tự giảm bộ đếm **trước** khi so sánh và tự đặt lại về 5 khi đúng; ba trường trạng thái khóa được ghi trong một giao dịch.
+Ý cần nói: `OwnerPIN.check()` tự giảm bộ đếm **trước** khi so sánh và tự đặt lại về 3 khi đúng; ba trường trạng thái khóa được ghi trong một giao dịch.
 
 #### `WalletCommands.topUp`: kiểm tra trước, ghi sau, ghi nguyên tử
 

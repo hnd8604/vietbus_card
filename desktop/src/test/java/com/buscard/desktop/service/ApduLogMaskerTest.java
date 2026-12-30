@@ -21,7 +21,8 @@ class ApduLogMaskerTest extends DesktopTest {
         BusCardClient card = issued("BC01", Category.NORMAL, 50_000, new byte[] {1, 2, 3, 4});
         app.kiosk.changePin(card, PIN, "13579246");
         app.admin.resetPin(card, "97531864");
-        app.profiles.unlock(card, "97531864");
+        app.kiosk.changePin(card, "97531864", PIN);
+        app.profiles.unlock(card, PIN);
 
         String all = String.join("\n", log);
         for (String secret : new String[] {PIN, "13579246", "97531864", "Hành khách BC01", "0912345678"}) {

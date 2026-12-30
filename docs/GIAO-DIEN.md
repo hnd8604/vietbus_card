@@ -8,7 +8,7 @@
 
 **Màn hình chính** ([MainPanel.java](../desktop/src/main/java/com/buscard/desktop/ui/MainPanel.java)) có ba vùng:
 
-- **Trên cùng, thanh khe thẻ** ([CardSlotPanel.java](../desktop/src/main/java/com/buscard/desktop/ui/CardSlotPanel.java)). Ô *Khe cắm* chọn giữa thẻ ảo lưu file (`cards/slot_X`), thẻ ảo trong RAM và đầu đọc vật lý. Các nút *Cắm thẻ*, *Rút thẻ* và *Reset* (làm trắng thẻ ảo) đi kèm các nhãn trực tiếp: mã thẻ, trạng thái, số dư, vé tháng và *"PIN còn x/5 lần"*. "Cắm thẻ" tương đương với đưa thẻ lại gần đầu đọc.
+- **Trên cùng, thanh khe thẻ** ([CardSlotPanel.java](../desktop/src/main/java/com/buscard/desktop/ui/CardSlotPanel.java)). Ô *Khe cắm* chọn giữa thẻ ảo lưu file (`cards/slot_X`), thẻ ảo trong RAM và đầu đọc vật lý. Các nút *Cắm thẻ*, *Rút thẻ* và *Reset* (làm trắng thẻ ảo) đi kèm các nhãn trực tiếp: mã thẻ, trạng thái, số dư, vé tháng và *"PIN còn x/3 lần"*. "Cắm thẻ" tương đương với đưa thẻ lại gần đầu đọc.
 - **Giữa, các tab dọc bên trái**, tùy vai trò (bảng ở mục 2).
 - **Dưới cùng, thanh trạng thái**. Thanh này cho biết Backend đang kết nối hay mất kết nối, số giao dịch *chờ đồng bộ* và *bị từ chối*, và có các nút *Đồng bộ ngay*, *Đăng xuất*. Ứng dụng tự đồng bộ nền 20 giây một lần.
 
@@ -36,6 +36,7 @@
 
 [KioskPanel.java](../desktop/src/main/java/com/buscard/desktop/ui/KioskPanel.java): bên trái là thẻ minh họa, bên phải là bốn tab con.
 
+- **Đổi PIN lần đầu.** Thẻ còn dùng PIN do quầy đặt thì phía trên các tab hiện dải nhắc vàng kèm nút *Đổi PIN ngay*. Mọi thao tác cần PIN đều mở hộp thoại đổi PIN trước; đổi xong máy làm tiếp thao tác đang chọn và dải nhắc biến mất.
 - **Nạp tiền và vé tháng.** Người dùng nhập số tiền hoặc bấm các nút chọn nhanh, rồi bấm *Nạp tiền vào thẻ*. Thẻ hỏi PIN, sau đó trừ/cộng tiền nguyên tử trên chip. Nhãn đỏ *"Số dư thấp"* hiện khi số dư dưới ngưỡng. Phần vé tháng chọn loại (một tuyến hoặc liên tuyến) và tuyến, hiện giá do Backend báo cùng ngày hết hạn mới (cộng dồn nếu vé còn hạn). Nút *Đổi mã PIN* hỏi PIN cũ, PIN mới rồi nhập lại PIN mới để xác nhận.
 - **Hồ sơ hành khách.** Ban đầu chỉ có nút *Nhập PIN để xem hồ sơ*. PIN đúng thì hiện họ tên, ngày sinh, điện thoại, đối tượng và ảnh, giải mã AES ngay trên thẻ, ở **chế độ xem** (các ô chỉ đọc). Muốn sửa phải bấm *Thay đổi thông tin*: các ô mới sửa được và hiện nút chọn ảnh; *Lưu thay đổi (mã hóa AES trên thẻ)* ghi lên chip và Backend, *Hủy* bỏ những gì đã gõ; cả hai quay về chế độ xem.
 - **Lịch sử giao dịch.** Sau khi nhập PIN, tab hiện hai bảng *Giao dịch* và *Chuyến đi*. Cột trạng thái cho biết *Đã đối soát*, *Chờ đồng bộ* hay *Chữ ký sai*.

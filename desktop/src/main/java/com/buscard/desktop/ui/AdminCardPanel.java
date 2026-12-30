@@ -194,7 +194,8 @@ public final class AdminCardPanel extends CardPanel {
         JPanel newCard = new JPanel(new BorderLayout(0, 10));
         newCard.add(UiTheme.form("Mã thẻ:", autoId(), "Thời hạn (năm):", years, "Mã PIN ban đầu:", pin,
                 "Nhập lại PIN:", pinAgain), BorderLayout.CENTER);
-        newCard.add(UiTheme.row(issue, UiTheme.muted("Hành khách tự đổi PIN tại máy bán vé")), BorderLayout.SOUTH);
+        newCard.add(UiTheme.row(issue, UiTheme.muted("Hành khách phải đổi PIN này ở máy bán vé trong lần dùng "
+                + "đầu tiên")), BorderLayout.SOUTH);
         modeView.add(stack(UiTheme.createSectionCard("1. Chọn hành khách", who),
                 UiTheme.createSectionCard("2. Thông tin thẻ", newCard)), MODE_NEW);
 
@@ -329,7 +330,8 @@ public final class AdminCardPanel extends CardPanel {
                 : CardIds.describe(card.cardId()).orElse("Mã thẻ theo định dạng cũ (trước khi tự sinh)"));
         pinTries.setText(!usable ? " " : card.pinTriesRemaining() == 0
                 ? "PIN bị khóa: đã nhập sai " + CardConstants.PIN_TRY_LIMIT + " lần"
-                : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN");
+                : "Còn " + card.pinTriesRemaining() + "/" + CardConstants.PIN_TRY_LIMIT + " lần nhập PIN"
+                        + (card.pinChangeRequired() ? " · hành khách chưa đổi PIN do quầy đặt" : ""));
         pinTries.setForeground(wrongPins ? UiTheme.WARNING : UiTheme.TEXT_MUTED);
         if (card == null) {
             visual.clearCard();
@@ -467,7 +469,7 @@ public final class AdminCardPanel extends CardPanel {
         if (code != null) {
             act(c -> {
                 app.admin.resetPin(c, code);
-                return "Đã đặt lại PIN và ghi lại hồ sơ";
+                return "Đã đặt lại PIN và ghi lại hồ sơ. Hành khách phải đổi PIN này ở máy bán vé trước khi dùng.";
             });
         }
     }

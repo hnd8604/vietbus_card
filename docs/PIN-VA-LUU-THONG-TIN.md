@@ -2,7 +2,7 @@
 
 ## 1. PIN: tạo, đổi, kiểm tra, giới hạn số lần sai
 
-**Lưu trữ.** PIN nằm trong đối tượng `OwnerPIN` của Java Card ([BusCardApplet.java](../card-applet/src/main/java/com/buscard/applet/BusCardApplet.java)), khởi tạo với `PIN_TRY_LIMIT = 5` và độ dài tối đa 8. PIN phải dài 4–8 ký tự (`checkPinLength`). `OwnerPIN` giữ PIN trong bộ nhớ an toàn của thẻ và tự đếm số lần thử còn lại, nên không lệnh APDU nào đọc được PIN ra ngoài.
+**Lưu trữ.** PIN nằm trong đối tượng `OwnerPIN` của Java Card ([BusCardApplet.java](../card-applet/src/main/java/com/buscard/applet/BusCardApplet.java)), khởi tạo với `PIN_TRY_LIMIT = 3` và độ dài tối đa 8. PIN phải dài 4–8 ký tự (`checkPinLength`). `OwnerPIN` giữ PIN trong bộ nhớ an toàn của thẻ và tự đếm số lần thử còn lại, nên không lệnh APDU nào đọc được PIN ra ngoài.
 
 **Tạo PIN (lúc phát hành).** Admin gửi lệnh `PERSONALIZE` kèm mã thẻ, hạn thẻ, đối tượng, khóa công khai của bên phát hành và PIN ban đầu ([LifecycleCommands.java](../card-applet/src/main/java/com/buscard/applet/LifecycleCommands.java)). Thẻ gọi `resetPinAndDataKey`, hàm này làm ba việc:
 
@@ -14,16 +14,18 @@
 
 1. Từ chối ngay nếu thẻ bị khóa hoặc thu hồi, hoặc số lần thử còn lại đã về 0 (`6983`).
 2. Gọi `pin.check(...)`. Nếu sai, thẻ trả `63Cx`, trong đó x là số lần còn lại, để máy hiển thị "còn x lần".
-3. Lần sai thứ 5: trong một giao dịch nguyên tử, thẻ chuyển sang `ST_LOCKED` với `lockReason = LOCK_PIN` và trả `6983`.
-4. Nếu đúng, bộ đếm được reset về 5, thẻ suy ra KEK từ PIN, giải bọc DEK vào RAM (khóa loại `TRANSIENT_DESELECT`) rồi bật cờ phiên `flags[1]`.
+3. Lần sai thứ 3: trong một giao dịch nguyên tử, thẻ chuyển sang `ST_LOCKED` với `lockReason = LOCK_PIN` và trả `6983`.
+4. Nếu đúng, bộ đếm được reset về 3, thẻ suy ra KEK từ PIN, giải bọc DEK vào RAM (khóa loại `TRANSIENT_DESELECT`) rồi bật cờ phiên `flags[1]`.
 
 **Phạm vi phiên.** Mọi lệnh nhạy cảm (đọc/sửa hồ sơ, ảnh, đổi PIN, mua vé tháng…) đều gọi `requirePin()`. Hàm này yêu cầu cả `pin.isValidated()` lẫn cờ DEK đã mở. Khi rút thẻ hoặc deselect, `clearSession()` xóa trạng thái PIN, DEK, KEK và vùng nhớ tạm. Lệnh quẹt lên/xuống xe (`TAP_IN`/`TAP_OUT`) **không** gọi `requirePin()` để quẹt được nhanh.
 
-**Đổi PIN (`CHANGE_PIN`, 0x21).** Lệnh này cần PIN cũ đã xác thực trong phiên. Thẻ lấy DEK đang mở, rồi trong một giao dịch nguyên tử ghi PIN mới, sinh salt mới và bọc lại **cùng DEK đó** bằng KEK mới. Vì DEK giữ nguyên nên hồ sơ và ảnh không phải mã hóa lại và vẫn đọc được.
+**Đổi PIN (`CHANGE_PIN`, 0x21).** Lệnh này cần PIN cũ đã xác thực trong phiên. PIN mới trùng PIN đang dùng bị từ chối (`6A97`): thẻ thử mở DEK bằng PIN mới, mở được tức là trùng. Thẻ lấy DEK đang mở, rồi trong một giao dịch nguyên tử ghi PIN mới, sinh salt mới và bọc lại **cùng DEK đó** bằng KEK mới. Vì DEK giữ nguyên nên hồ sơ và ảnh không phải mã hóa lại và vẫn đọc được.
 
-**Mở khóa PIN (`UNBLOCK_PIN`, 0x22).** Khi bị khóa do sai 5 lần, chỉ lệnh này gỡ được khóa, lệnh mở khóa thường thì không. Lệnh phải **có chữ ký RSA của bên phát hành** (Admin). Thẻ đặt PIN mới và sinh DEK mới. Không có PIN cũ thì không giải được dữ liệu cũ, nên hồ sơ và ảnh bị xóa và Admin ghi lại từ Backend. Sau đó thẻ quay về trạng thái trước khi bị khóa.
+**Bắt đổi PIN lần đầu.** PIN đặt lúc phát hành hoặc khi Admin đặt lại thì nhân viên quầy biết. Thẻ bật cờ `pinChangeRequired` (byte cuối của `GET_INFO`) và chỉ tắt khi `CHANGE_PIN` thành công. Khi cờ còn bật, máy bán vé từ chối nạp tiền, mua vé, xem hồ sơ và lịch sử ([KioskService.java](../desktop/src/main/java/com/buscard/desktop/service/KioskService.java), `requireOwnPin`). PIN chủ thẻ tự chọn còn phải không dễ đoán: không gồm toàn một chữ số, không phải dãy liên tiếp như `1234` ([PinPolicy.java](../common/src/main/java/com/buscard/common/PinPolicy.java)). Đây là quy tắc của máy bán vé, không phải của chip: thẻ chỉ báo cờ, để quầy vẫn ghi được hồ sơ ngay sau khi phát hành.
 
-**Đặt lại số lần nhập sai (`RESET_PIN_TRIES`, 0x23).** Dùng khi hành khách vẫn nhớ PIN nhưng đã nhập sai quá số lần (hoặc vài lần). Cũng cần chữ ký bên phát hành (chỉ Admin), payload rỗng. Thẻ đặt bộ đếm về 5 lần, **giữ PIN cũ và DEK**, nên hồ sơ, ảnh vẫn đọc được bằng PIN cũ, không phải ghi lại. Thẻ khóa vì sai PIN quay về trạng thái trước khi khóa; khóa do Admin vẫn giữ. Trên Desktop: tab Quản trị thẻ, nút *Mở khóa PIN (đặt lại số lần nhập sai)*, chỉ bật khi thẻ đã có lần nhập sai.
+**Mở khóa PIN (`UNBLOCK_PIN`, 0x22).** Khi bị khóa do sai 3 lần, chỉ lệnh này gỡ được khóa, lệnh mở khóa thường thì không. Lệnh phải **có chữ ký RSA của bên phát hành** (Admin). Thẻ đặt PIN mới và sinh DEK mới. Không có PIN cũ thì không giải được dữ liệu cũ, nên hồ sơ và ảnh bị xóa và Admin ghi lại từ Backend. Sau đó thẻ quay về trạng thái trước khi bị khóa.
+
+**Đặt lại số lần nhập sai (`RESET_PIN_TRIES`, 0x23).** Dùng khi hành khách vẫn nhớ PIN nhưng đã nhập sai quá số lần (hoặc vài lần). Cũng cần chữ ký bên phát hành (chỉ Admin), payload rỗng. Thẻ đặt bộ đếm về 3 lần, **giữ PIN cũ và DEK**, nên hồ sơ, ảnh vẫn đọc được bằng PIN cũ, không phải ghi lại. Thẻ khóa vì sai PIN quay về trạng thái trước khi khóa; khóa do Admin vẫn giữ. Trên Desktop: tab Quản trị thẻ, nút *Mở khóa PIN (đặt lại số lần nhập sai)*, chỉ bật khi thẻ đã có lần nhập sai.
 
 ## 2. Lưu thông tin hành khách lên thẻ
 

@@ -178,7 +178,7 @@ class AdminServiceTest extends DesktopTest {
     @Test
     void resetPinRewritesProfileAndPhotoFromTheBackend() {
         BusCardClient card = issued("BC01", Category.STUDENT, 0, PHOTO);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         }
         assertEquals(LockReason.PIN, info().lockReason());
@@ -203,16 +203,16 @@ class AdminServiceTest extends DesktopTest {
     @Test
     void resetPinTriesKeepsThePinProfileAndPhotoAndUnlocksTheCard() {
         BusCardClient card = issued("BC01", Category.STUDENT, 0, PHOTO);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         }
         assertEquals(LockReason.PIN, info().lockReason());
         assertEquals("LOCKED", server.cards.get("BC01").state);
 
         String message = app.admin.resetPinTries(card);
-        assertTrue(message.contains("5/5"), message);
+        assertTrue(message.contains("3/3"), message);
         assertEquals(CardState.ACTIVE, info().state());
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
         assertEquals("ACTIVE", server.cards.get("BC01").state, "Backend biết thẻ dùng được trở lại");
         assertTrue(server.signRequests.stream().anyMatch(n -> n.path("ins").asInt() == 0x23));
         card.select();
@@ -228,16 +228,16 @@ class AdminServiceTest extends DesktopTest {
         assertTrue(server.signRequests.stream().noneMatch(n -> n.path("ins").asInt() == 0x23));
         assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
-        assertEquals(3, info().pinTriesRemaining());
+        assertEquals(1, info().pinTriesRemaining());
         app.admin.resetPinTries(card);
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
         assertEquals(CardState.ACTIVE, info().state());
     }
 
     @Test
     void resetPinTriesKeepsAnAdminLock() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         }
         app.admin.lock("BC01", "nghi gian lận");
@@ -246,7 +246,7 @@ class AdminServiceTest extends DesktopTest {
         assertTrue(message.contains("quản trị khóa"), message);
         assertEquals(CardState.LOCKED, info().state());
         assertEquals(LockReason.ADMIN, info().lockReason());
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
     }
 
     // ------------------------------------------------------------------ mã thẻ tự sinh

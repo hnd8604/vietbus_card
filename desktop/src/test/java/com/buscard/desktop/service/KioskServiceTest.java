@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.buscard.common.BusCardClient;
 import com.buscard.common.CardConstants.CardState;
 import com.buscard.common.CardConstants.Category;
+import com.buscard.common.CardConstants.LockReason;
 import com.buscard.common.CardConstants.PassType;
 import com.buscard.common.CardStatusException;
 import com.buscard.common.PassengerProfile;
@@ -52,7 +53,7 @@ class KioskServiceTest extends DesktopTest {
         }
         assertEquals(5, Inputs.years(" 5 "));
         assertEquals(0, info().balance());
-        assertEquals(5, info().pinTriesRemaining());
+        assertEquals(3, info().pinTriesRemaining());
     }
 
     @Test
@@ -277,10 +278,10 @@ class KioskServiceTest extends DesktopTest {
     // ------------------------------------------------------------------ PIN & lịch sử
 
     @Test
-    void fifthWrongPinLocksCardAndBackendLearnsIt() {
+    void thirdWrongPinLocksCardAndBackendLearnsIt() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
         login("kiosk");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(CardStatusException.class, () -> app.kiosk.verifyPin(card, "0000"));
         }
         assertEquals(CardState.LOCKED, info().state());
@@ -289,11 +290,62 @@ class KioskServiceTest extends DesktopTest {
     }
 
     @Test
+    void issuedPinMustBeChangedBeforeAnyPinOperationAtTheKiosk() {
+        long passenger = server.addPassenger("Trần Lần Đầu", Category.NORMAL, null);
+        BusCardClient card = blank("BC01");
+        app.admin.issue(card, "BC01", EXPIRY, passenger, FIRST_PIN);
+        login("kiosk");
+        card.select();
+        assertTrue(info().pinChangeRequired());
+        int signs = server.signRequests.size();
+        assertThrows(ServiceException.class, () -> app.kiosk.topUp(card, "50000", FIRST_PIN, NOW));
+        assertThrows(ServiceException.class, () -> app.kiosk.verifyPin(card, FIRST_PIN));
+        assertThrows(ServiceException.class, () -> app.profiles.unlock(card, FIRST_PIN));
+        assertThrows(ServiceException.class, () -> app.kiosk.buyPass(card,
+                app.kiosk.planPass(card, PassType.INTERLINE, null, TODAY), true, FIRST_PIN, NOW));
+        assertEquals(0, info().balance());
+        assertEquals(signs, server.signRequests.size(), "không ký lệnh nào khi PIN chưa được đổi");
+        assertEquals(3, info().pinTriesRemaining());
+
+        for (String bad : new String[] {FIRST_PIN, "1111", "4321", "12", "abcd", null}) {
+            assertThrows(ServiceException.class, () -> app.kiosk.changePin(card, FIRST_PIN, bad), "PIN mới: " + bad);
+        }
+        assertTrue(info().pinChangeRequired());
+        app.kiosk.changePin(card, FIRST_PIN, PIN);
+        assertFalse(info().pinChangeRequired());
+        assertEquals(50_000, app.kiosk.topUp(card, "50000", PIN, NOW).tx().balanceAfter());
+    }
+
+    @Test
+    void anUnchangedIssuedPinDoesNotStopTheRide() {
+        BusCardClient card = issued("BC01", Category.NORMAL, 50_000);
+        app.admin.resetPin(card, "2468");
+        assertTrue(info().pinChangeRequired(), "PIN admin đặt lại cũng phải đổi");
+        assertThrows(ServiceException.class, () -> app.kiosk.topUp(card, "50000", "2468", NOW));
+        assertTrue(app.terminal.tapIn(card, route(1), station(1, 0), NOW).accepted(), "quẹt lên xe không cần PIN");
+        app.kiosk.changePin(card, "2468", PIN);
+        app.profiles.unlock(card, PIN);
+        assertEquals("Hành khách BC01", app.workspace.profile().fullName());
+    }
+
+    @Test
+    void aWrongIssuedPinInTheFirstChangeIsCountedAndLocksTheCard() {
+        long passenger = server.addPassenger("Trần Lần Đầu", Category.NORMAL, null);
+        BusCardClient card = blank("BC01");
+        app.admin.issue(card, "BC01", EXPIRY, passenger, FIRST_PIN);
+        for (int i = 0; i < 3; i++) {
+            assertThrows(CardStatusException.class, () -> app.kiosk.changePin(card, "0000", PIN));
+        }
+        assertEquals(LockReason.PIN, info().lockReason());
+        assertEquals("LOCKED", server.cards.get("BC01").state);
+    }
+
+    @Test
     void changePin() {
         BusCardClient card = issued("BC01", Category.NORMAL, 0);
         assertThrows(ServiceException.class, () -> app.kiosk.changePin(card, PIN, "12"));
-        app.kiosk.changePin(card, PIN, "8888");
-        app.kiosk.verifyPin(card, "8888");
+        app.kiosk.changePin(card, PIN, "8642");
+        app.kiosk.verifyPin(card, "8642");
     }
 
     @Test

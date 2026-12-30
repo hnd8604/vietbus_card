@@ -32,7 +32,7 @@ Thẻ chỉ giữ **thông tin cốt lõi**, lịch sử chi tiết nằm ở Ba
 | Vé tháng | Loại (không có, một tuyến, liên tuyến), tuyến, ngày hết hạn |
 | Chuyến hiện tại | Cờ đang trên xe, tuyến, trạm lên, thời gian lên |
 | Bản ghi cuối | Bản ghi giao dịch gần nhất (40 byte), để gửi lại khi mất kết nối |
-| Bảo mật | `OwnerPIN` (5 lần thử), salt, DEK đã bọc, cặp khóa RSA-1024 của thẻ, khóa công khai của bên phát hành |
+| Bảo mật | `OwnerPIN` (3 lần thử), cờ phải đổi PIN `pinChangeRequired`, salt, DEK đã bọc, cặp khóa RSA-1024 của thẻ, khóa công khai của bên phát hành |
 | Hồ sơ mã hóa | Hồ sơ hành khách (≤ 192 byte) và ảnh (≤ 8288 byte), mã hóa AES-128-CBC |
 
 Dữ liệu phiên (chuỗi thử thách, DEK đã mở, vùng tính toán tạm) nằm trong **RAM** và bị xóa mỗi khi thẻ được chọn hoặc rút ra (`clearSession()`).
@@ -47,7 +47,8 @@ Dữ liệu phiên (chuỗi thử thách, DEK đã mở, vùng tính toán tạm
 ## 4. PIN và hồ sơ mã hóa
 
 Tóm tắt (chi tiết ở [PIN-VA-LUU-THONG-TIN.md](PIN-VA-LUU-THONG-TIN.md)):
-- PIN dài 4–8 ký tự. Sai 5 lần thì thẻ chuyển sang LOCKED, và chỉ lệnh có chữ ký bên phát hành mới gỡ được: `UNBLOCK_PIN` (đặt PIN mới, xóa hồ sơ/ảnh) hoặc `RESET_PIN_TRIES` (đặt lại số lần sai, giữ PIN cũ và dữ liệu).
+- PIN dài 4–8 ký tự. Sai 3 lần thì thẻ chuyển sang LOCKED, và chỉ lệnh có chữ ký bên phát hành mới gỡ được: `UNBLOCK_PIN` (đặt PIN mới, xóa hồ sơ/ảnh) hoặc `RESET_PIN_TRIES` (đặt lại số lần sai, giữ PIN cũ và dữ liệu).
+- PIN do quầy đặt (`PERSONALIZE`, `UNBLOCK_PIN`) bật cờ `pinChangeRequired`, trả ở byte cuối của `GET_INFO`; máy bán vé không cho làm gì cần PIN cho đến khi chủ thẻ đổi bằng `CHANGE_PIN`. PIN mới trùng PIN đang dùng bị thẻ từ chối (`6A97`).
 - Hồ sơ và ảnh được mã hóa bằng khóa ngẫu nhiên **DEK**. DEK được bọc bằng **KEK = SHA-256(PIN ‖ salt)**, nên phải nhập đúng PIN thì mới mở được DEK để đọc/ghi hồ sơ.
 - Lệnh nhạy cảm (đọc/sửa hồ sơ, nạp tiền, mua vé tháng, đổi PIN) yêu cầu PIN. **Quẹt lên/xuống xe không cần PIN.**
 

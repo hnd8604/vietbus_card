@@ -112,7 +112,7 @@ class CardApiTest extends ApiTestSupport {
 
     @Test
     void listFiltersByTextAndEveryComputedStatus() throws Exception {
-        String name = "Lọc Trạng Thái " + newCardId();
+        String name = "Lọc Trạng Thái " + uniqueLetters();
         long p = newPassenger(name, Category.NORMAL);
         Map<String, String> idByStatus = new HashMap<>();
         for (String s : new String[] {"NOT_ACTIVATED", "ACTIVE", "EXPIRED", "LOCKED", "LOST", "REVOKED", "REPLACED"}) {

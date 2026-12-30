@@ -621,17 +621,30 @@ public final class PassengerPanel extends JPanel {
                 return;
             }
             Long id = editing == null ? null : editing.id();
-            boolean isNew = editing == null;
+            boolean samePhone = editing != null && data.phone().equals(editing.phone());
             byte[] picture = newPhoto;
-            Async.net(this, () -> app.admin.savePassenger(id, data, picture), saved -> {
-                editing = null;
-                showPassenger(saved);
-                loadPassengers();
-                Toast.show(this, (isNew ? "Đã đăng ký " : "Đã lưu hồ sơ ") + saved.fullName() + " (#" + saved.id()
-                        + ")" + (isNew ? ". Bấm 'Phát hành thẻ...' để cấp thẻ." : ""));
-            });
+            Async.net(this, () -> samePhone ? List.<Passenger>of() : app.admin.othersWithPhone(data.phone(), id),
+                    others -> {
+                        if (others.isEmpty() || Dialogs.confirm(this, "Số điện thoại " + data.phone()
+                                + " đã đăng ký cho " + others.get(0).fullName() + " (#" + others.get(0).id() + ")"
+                                + (others.size() > 1 ? " và " + (others.size() - 1) + " người khác" : "")
+                                + ".\nCó thể đang đăng ký trùng người. Vẫn lưu?")) {
+                            save(id, data, picture);
+                        }
+                    });
         } catch (RuntimeException e) {
             Dialogs.error(this, Errors.describe(e));
         }
+    }
+
+    private void save(Long id, PassengerProfile data, byte[] picture) {
+        boolean isNew = id == null;
+        Async.net(this, () -> app.admin.savePassenger(id, data, picture), saved -> {
+            editing = null;
+            showPassenger(saved);
+            loadPassengers();
+            Toast.show(this, (isNew ? "Đã đăng ký " : "Đã lưu hồ sơ ") + saved.fullName() + " (#" + saved.id()
+                    + ")" + (isNew ? ". Bấm 'Phát hành thẻ...' để cấp thẻ." : ""));
+        });
     }
 }

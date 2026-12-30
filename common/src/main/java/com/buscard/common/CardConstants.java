@@ -51,11 +51,13 @@ public final class CardConstants {
     public static final int SW_INCORRECT_P1P2 = 0x6A86;
     /** GET_LAST_TX trên thẻ chưa thực hiện giao dịch nào. */
     public static final int SW_NO_RECORD = 0x6A88;
+    /** CHANGE_PIN với PIN mới trùng PIN đang dùng. */
+    public static final int SW_PIN_UNCHANGED = 0x6A97;
 
     public static final int RSA_LEN = 128;
     public static final int CARD_ID_LEN = 16;
     public static final int CHALLENGE_LEN = 16;
-    public static final int PIN_TRY_LIMIT = 5;
+    public static final int PIN_TRY_LIMIT = 3;
     public static final int PROFILE_MAX = 192;
     public static final int PHOTO_CHUNK = 224;
     public static final int PHOTO_MAX = 37 * PHOTO_CHUNK;

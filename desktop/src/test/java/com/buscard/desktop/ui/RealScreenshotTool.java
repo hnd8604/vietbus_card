@@ -33,7 +33,8 @@ import javax.swing.SwingUtilities;
  */
 public final class RealScreenshotTool {
 
-    private static final String PIN = "123456";
+    private static final String FIRST_PIN = "123456";
+    private static final String PIN = "147258";
     private static final Dimension SIZE = new Dimension(1280, 820);
     private static Path out;
     private static JFrame frame;
@@ -127,7 +128,8 @@ public final class RealScreenshotTool {
         // Thẻ 3 cũng thuộc về Bình: thẻ mất được thay sau đó là chuyện thường; ở đây nó chỉ giữ vé tháng tuyến 32.
         for (int i = 0; i < ids.length; i++) {
             app.slots.insertSavedSimulatedCard(ids[i]);
-            app.admin.issue(app.slots.getClient(), ids[i], expiry, owners[i], PIN);
+            app.admin.issue(app.slots.getClient(), ids[i], expiry, owners[i], FIRST_PIN);
+            app.kiosk.changePin(app.slots.getClient(), FIRST_PIN, PIN);
         }
         app.backend.login("kiosk", "kiosk123");
         top(app, ids[0], "200000", now);

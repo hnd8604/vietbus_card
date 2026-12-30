@@ -185,8 +185,7 @@ class TopUpVoucherSpecTest extends SpecSupport {
         act(revoked.id, "revoke").expect(200);
         signTopUp(KIOSK, revoked.id, 10_000, t).expect(409);
 
-        SimCard expired = newCard("NORMAL", today().minusDays(1));
-        activate(expired.id);
+        SimCard expired = expiredCard();
         assertEquals("EXPIRED", card(expired.id).path("status").asText());
         signTopUp(KIOSK, expired.id, 10_000, t).expect(409);
     }

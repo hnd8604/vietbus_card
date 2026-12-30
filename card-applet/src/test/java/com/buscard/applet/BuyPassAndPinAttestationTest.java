@@ -305,7 +305,7 @@ class BuyPassAndPinAttestationTest {
     void aFailedPinAttemptEndsTheAttestation() {
         CardFixture f = CardFixture.active();
         f.client.verifyPin(PIN);
-        expectSw(0x63C4, () -> f.client.verifyPin("0000"));
+        expectSw(0x63C2, () -> f.client.verifyPin("0000"));
         expectSw(SECURITY, () -> f.client.attestPin(challenge16()));
     }
 

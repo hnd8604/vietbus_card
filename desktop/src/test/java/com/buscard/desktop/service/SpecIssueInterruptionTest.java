@@ -42,7 +42,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class SpecIssueInterruptionTest {
 
-    private static final String PIN = "123456";
+    private static final String FIRST_PIN = "123456";
+    private static final String PIN = "147258";
     private static final String NEW_PIN = "2468";
     private static final LocalDate TODAY = LocalDate.now();
     private static final LocalDateTime AT = TODAY.atTime(10, 0);
@@ -86,7 +87,8 @@ class SpecIssueInterruptionTest {
         Stack withOldCard() {
             passenger = server.addPassenger("Nguyễn Cấp Lại", Category.STUDENT, PHOTO);
             BusCardClient old = insert("BC01");
-            app.admin.issue(old, "BC01", EXPIRY, passenger, PIN);
+            app.admin.issue(old, "BC01", EXPIRY, passenger, FIRST_PIN);
+            app.kiosk.changePin(old, FIRST_PIN, PIN);
             app.kiosk.topUp(old, "420000", PIN, AT);
             app.kiosk.buyPass(old, app.kiosk.planPass(old, PassType.SINGLE_ROUTE, 32, TODAY), false, PIN, AT);
             assertEquals(340_000, info().balance());
@@ -354,9 +356,10 @@ class SpecIssueInterruptionTest {
         Stack s = new Stack();
         s.passenger = s.server.addPassenger("Trần Quên PIN", Category.NORMAL, PHOTO);
         BusCardClient c = s.insert("slot_1");
-        s.app.admin.issue(c, "BC09", EXPIRY, s.passenger, PIN);
+        s.app.admin.issue(c, "BC09", EXPIRY, s.passenger, FIRST_PIN);
+        s.app.kiosk.changePin(c, FIRST_PIN, PIN);
         s.app.kiosk.topUp(c, "50000", PIN, AT);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             assertThrows(RuntimeException.class, () -> s.app.kiosk.verifyPin(c, "0000"));
         }
         assertEquals(LockReason.PIN, s.info().lockReason());

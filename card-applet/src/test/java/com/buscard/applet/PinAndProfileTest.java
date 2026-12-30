@@ -58,8 +58,8 @@ class PinAndProfileTest {
     // ------------------------------------------------------------------ bộ đếm số lần thử
 
     @Test
-    void theFifthWrongPinLocksTheCardAndTheFourthDoesNot() {
-        for (int left = 4; left >= 1; left--) {
+    void theThirdWrongPinLocksTheCardAndTheSecondDoesNot() {
+        for (int left = 2; left >= 1; left--) {
             wrongPin(left);
             assertEquals(CardState.ACTIVE, f.client.getInfo().state());
         }
@@ -70,29 +70,24 @@ class PinAndProfileTest {
     }
 
     @Test
-    void aCorrectPinAfterFourWrongOnesRestoresAllFiveTries() {
-        for (int left = 4; left >= 1; left--) {
+    void aCorrectPinAfterTwoWrongOnesRestoresAllThreeTries() {
+        for (int left = 2; left >= 1; left--) {
             wrongPin(left);
         }
         f.client.verifyPin(PIN);
-        assertEquals(5, tries());
-        wrongPin(4);
+        assertEquals(3, tries());
+        wrongPin(2);
     }
 
     @Test
     void wrongTriesAccumulateAcrossReselectAndReset() {
-        wrongPin(4);
-        f.client.select();
-        assertEquals(4, tries());
-        wrongPin(3);
-        f.sim.reset();
-        f.client.select();
-        assertEquals(3, tries());
         wrongPin(2);
         f.client.select();
+        assertEquals(2, tries());
         wrongPin(1);
         f.sim.reset();
         f.client.select();
+        assertEquals(1, tries());
         expectSw(CardConstants.SW_PIN_BLOCKED, () -> f.client.verifyPin("000000"));
         assertEquals(CardState.LOCKED, f.client.getInfo().state());
     }
@@ -103,7 +98,7 @@ class PinAndProfileTest {
         c.personalize("BC2026000009", CardFixture.CARD_EXPIRY, Category.NORMAL,
                 (RSAPublicKey) CardFixture.ISSUER_KEYS.getPublic(), PIN);
         c.activate(ISSUER);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2; i++) {
             assertThrows(RuntimeException.class, () -> c.verifyPin("000000"));
         }
         running.reset();
@@ -136,14 +131,14 @@ class PinAndProfileTest {
         for (int i = 0; i < 10; i++) {
             expectSw(SECURITY, f.client::readProfile);
         }
-        assertEquals(5, tries());
+        assertEquals(3, tries());
     }
 
     @Test
     void aWrongPinEndsAnOpenSession() {
         f.client.verifyPin(PIN);
         f.client.updateProfile(CardFixture.profile());
-        wrongPin(4);
+        wrongPin(2);
         expectSw(SECURITY, f.client::readProfile);
         expectSw(SECURITY, () -> f.client.changePin("9999"));
     }
@@ -169,7 +164,7 @@ class PinAndProfileTest {
         System.arraycopy(PIN.getBytes(), 0, data, 0, Math.min(len, PIN.length()));
         assertNotEquals(hex(CardConstants.SW_OK), hex(f.sw(CardConstants.INS_VERIFY_PIN, data)));
         expectSw(SECURITY, f.client::readProfile);
-        assertTrue(tries() <= 5 && tries() >= 4, "tries " + tries());
+        assertTrue(tries() <= 3 && tries() >= 2, "tries " + tries());
     }
 
     // ------------------------------------------------------------------ phiên
@@ -189,9 +184,9 @@ class PinAndProfileTest {
     }
 
     @Test
-    void tapsWorkWithNoPinSessionAndAfterFourWrongPins() {
+    void tapsWorkWithNoPinSessionAndAfterTwoWrongPins() {
         f.topUp(50_000);
-        for (int left = 4; left >= 1; left--) {
+        for (int left = 2; left >= 1; left--) {
             wrongPin(left);
         }
         assertEquals(7_000, f.tapFlat(CardFixture.FLAT_ROUTE, 7_000, NOW).amount());
@@ -203,7 +198,7 @@ class PinAndProfileTest {
     // ------------------------------------------------------------------ đổi PIN
 
     @ParameterizedTest
-    @ValueSource(strings = {"4321", "87654321", "123456"})
+    @ValueSource(strings = {"4321", "87654321", "654321"})
     void changePinAcceptsBoundaryLengthsAndKeepsTheData(String newPin) {
         byte[] photo = randomBytes(1_000);
         f.client.verifyPin(PIN);
@@ -213,11 +208,9 @@ class PinAndProfileTest {
         assertEquals(CardFixture.profile(), f.client.readProfile(), "same session");
 
         f.client.select();
-        if (!newPin.equals(PIN)) {
-            assertEquals("63C4", hex(sw(PIN)));
-        }
+        assertEquals("63C2", hex(sw(PIN)));
         f.client.verifyPin(newPin);
-        assertEquals(5, tries());
+        assertEquals(3, tries());
         assertEquals(CardFixture.profile(), f.client.readProfile());
         assertArrayEquals(photo, f.client.readPhoto(f.client.getInfo().photoLength()));
     }
@@ -242,10 +235,70 @@ class PinAndProfileTest {
         f.client.changePin("1111");
         f.client.changePin("22222222");
         f.client.select();
-        assertEquals("63C4", hex(sw(PIN)));
-        assertEquals("63C3", hex(sw("1111")));
+        assertEquals("63C2", hex(sw(PIN)));
+        assertEquals("63C1", hex(sw("1111")));
         f.client.verifyPin("22222222");
         assertEquals(CardFixture.profile(), f.client.readProfile());
+    }
+
+    // ------------------------------------------------------------------ PIN do bên phát hành đặt phải được đổi
+
+    private boolean mustChange() {
+        return f.client.getInfo().pinChangeRequired();
+    }
+
+    @Test
+    void theIssuedPinMustBeChangedAndChangingItClearsTheFlagForGood() {
+        assertFalse(CardFixture.installed().client.getInfo().pinChangeRequired(), "a blank card has no PIN yet");
+        assertTrue(CardFixture.personalized().client.getInfo().pinChangeRequired());
+        assertTrue(mustChange());
+        f.client.verifyPin(PIN);
+        f.client.updateProfile(CardFixture.profile());
+        f.client.select();
+        assertTrue(mustChange(), "using the PIN does not make it the holder's own");
+        f.client.verifyPin(PIN);
+        f.client.changePin("8642");
+        assertFalse(mustChange());
+        f.sim.reset();
+        f.client.select();
+        assertFalse(mustChange());
+    }
+
+    @Test
+    void changePinRefusesTheCurrentPinWithoutTouchingTheCard() {
+        f.client.verifyPin(PIN);
+        f.client.updateProfile(CardFixture.profile());
+        f.assertRefusedUnchanged(CardConstants.SW_PIN_UNCHANGED, () -> f.client.changePin(PIN));
+        assertTrue(mustChange(), "re-entering the issued PIN is not a change");
+        assertEquals(3, tries());
+        assertEquals(CardFixture.profile(), f.client.readProfile(), "the session stays usable");
+
+        f.client.changePin("8642");
+        f.assertRefusedUnchanged(CardConstants.SW_PIN_UNCHANGED, () -> f.client.changePin("8642"));
+        f.client.changePin("86420"); // PIN cũ làm tiền tố vẫn là PIN khác
+        f.client.select();
+        f.client.verifyPin("86420");
+        assertEquals(CardFixture.profile(), f.client.readProfile());
+    }
+
+    @Test
+    void changePinToTheCurrentPinStillNeedsThePinFirst() {
+        f.assertRefusedUnchanged(SECURITY, () -> f.client.changePin(PIN)); // không được dùng để dò PIN
+    }
+
+    @Test
+    void anAdminPinResetMustBeChangedAgainButATriesResetKeepsTheHoldersOwnPin() {
+        f.client.verifyPin(PIN);
+        f.client.changePin("8642");
+        f.client.select();
+        f.blockPin();
+        f.client.resetPinTries(ISSUER);
+        assertFalse(mustChange(), "the holder still uses their own PIN");
+        f.client.unblockPin(ISSUER, "2468");
+        assertTrue(mustChange(), "the counter knows this PIN");
+        f.client.verifyPin("2468");
+        f.client.changePin("8642");
+        assertFalse(mustChange());
     }
 
     // ------------------------------------------------------------------ mở khóa
@@ -260,13 +313,13 @@ class PinAndProfileTest {
         f.blockPin();
 
         f.client.unblockPin(ISSUER, "2468");
-        assertEquals(5, tries());
+        assertEquals(3, tries());
         assertEquals(CardState.ACTIVE, f.client.getInfo().state());
         assertEquals(LockReason.NONE, f.client.getInfo().lockReason());
         assertEquals(0, f.client.getInfo().photoLength());
         assertEquals(30_000, f.client.getInfo().balance());
         assertEquals(1, f.client.getInfo().txCounter());
-        assertEquals("63C4", hex(sw(PIN)), "the old PIN is dead");
+        assertEquals("63C2", hex(sw(PIN)), "the old PIN is dead");
         f.client.verifyPin("2468");
         assertNull(f.client.readProfile());
         assertEquals("6A83", hex(f.sw(CardConstants.INS_READ_PHOTO, NONE)));
@@ -320,7 +373,7 @@ class PinAndProfileTest {
         f.blockPin();
 
         f.client.resetPinTries(ISSUER);
-        assertEquals(5, tries());
+        assertEquals(3, tries());
         assertEquals(CardState.ACTIVE, f.client.getInfo().state());
         assertEquals(LockReason.NONE, f.client.getInfo().lockReason());
         assertEquals(30_000, f.client.getInfo().balance());
@@ -331,11 +384,11 @@ class PinAndProfileTest {
     }
 
     @Test
-    void resetTriesAfterSomeWrongPinsRestoresAllFive() {
-        wrongPin(4);
-        wrongPin(3);
+    void resetTriesAfterSomeWrongPinsRestoresAllThree() {
+        wrongPin(2);
+        wrongPin(1);
         f.client.resetPinTries(ISSUER);
-        assertEquals(5, tries());
+        assertEquals(3, tries());
         assertEquals(CardState.ACTIVE, f.client.getInfo().state());
     }
 
@@ -344,7 +397,7 @@ class PinAndProfileTest {
         f.blockPin();
         f.client.setStatus(ISSUER, CardState.LOCKED);
         f.client.resetPinTries(ISSUER);
-        assertEquals(5, tries());
+        assertEquals(3, tries());
         assertEquals(CardState.LOCKED, f.client.getInfo().state());
         assertEquals(LockReason.ADMIN, f.client.getInfo().lockReason());
         f.client.setStatus(ISSUER, CardState.ACTIVE);
@@ -357,7 +410,7 @@ class PinAndProfileTest {
         f.blockPin();
         f.client.resetPinTries(ISSUER);
         assertEquals(CardState.PERSONALIZED, f.client.getInfo().state());
-        assertEquals(5, tries());
+        assertEquals(3, tries());
     }
 
     @Test

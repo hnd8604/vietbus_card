@@ -46,6 +46,8 @@ interface AppletConstants {
     short SW_PIN_TRIES_BASE = (short) 0x63C0;
     /** GET_LAST_TX trên thẻ chưa thực hiện giao dịch nào. */
     short SW_NO_RECORD = (short) 0x6A88;
+    /** CHANGE_PIN với PIN mới trùng PIN đang dùng. */
+    short SW_PIN_UNCHANGED = (short) 0x6A97;
 
     // ---------------------------------------------------------------- trạng thái thẻ
     byte ST_INSTALLED = 1;
@@ -89,7 +91,7 @@ interface AppletConstants {
     short CHALLENGE_LEN = 16;
     short RSA_BITS = 1024;
     short RSA_LEN = 128;
-    byte PIN_TRY_LIMIT = 5;
+    byte PIN_TRY_LIMIT = 3;
     byte PIN_MIN = 4;
     byte PIN_MAX = 8;
     short PROFILE_MAX = 192;

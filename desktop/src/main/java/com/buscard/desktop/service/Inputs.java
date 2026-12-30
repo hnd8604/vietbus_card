@@ -3,6 +3,8 @@ package com.buscard.desktop.service;
 import com.buscard.common.CardConstants;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.PassengerProfile;
+import com.buscard.common.PassengerRules;
+import com.buscard.common.PinPolicy;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -53,6 +55,19 @@ public final class Inputs {
         return text;
     }
 
+    /** PIN do chủ thẻ tự chọn: khác PIN đang dùng và không quá dễ đoán. */
+    public static String ownPin(String oldPin, String newPin) {
+        pin(newPin);
+        if (newPin.equals(oldPin)) {
+            throw new ServiceException("PIN mới phải khác PIN đang dùng");
+        }
+        if (PinPolicy.isWeak(newPin)) {
+            throw new ServiceException("PIN quá dễ đoán: không dùng các chữ số giống nhau (1111) hoặc liên tiếp "
+                    + "(1234, 4321)");
+        }
+        return newPin;
+    }
+
     public static String cardId(String text) {
         String id = trim(text);
         if (!id.matches("[A-Za-z0-9_-]{1," + CardConstants.CARD_ID_LEN + "}")) {
@@ -84,22 +99,27 @@ public final class Inputs {
 
     /** Hồ sơ vừa với thẻ. */
     public static PassengerProfile profile(String fullName, String dob, String phone, Category category) {
-        String name = trim(fullName);
+        String name = trim(fullName).replaceAll("\\s+", " ");
         if (name.isEmpty() || name.getBytes(StandardCharsets.UTF_8).length > 150) {
             throw new ServiceException("Họ tên không được để trống và không quá 150 byte");
         }
+        reject(PassengerRules.nameProblem(name));
         LocalDate birth = date("Ngày sinh", dob);
-        if (birth.isAfter(LocalDate.now()) || birth.getYear() < 1900) {
-            throw new ServiceException("Ngày sinh không hợp lệ");
-        }
+        LocalDate today = LocalDate.now();
+        reject(PassengerRules.birthProblem(birth, today));
         String tel = trim(phone);
-        if (!tel.matches("0\\d{9,10}")) {
-            throw new ServiceException("Số điện thoại phải gồm 10-11 chữ số và bắt đầu bằng 0");
-        }
+        reject(PassengerRules.phoneProblem(tel));
         if (category == null) {
             throw new ServiceException("Chưa chọn đối tượng");
         }
+        reject(PassengerRules.categoryProblem(birth, category, today));
         return new PassengerProfile(name, birth, tel, category);
+    }
+
+    private static void reject(String problem) {
+        if (problem != null) {
+            throw new ServiceException(problem);
+        }
     }
 
     private static String trim(String s) {

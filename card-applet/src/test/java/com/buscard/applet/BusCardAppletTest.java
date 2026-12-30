@@ -127,18 +127,18 @@ class BusCardAppletTest {
         card.changePin("8888");
 
         card.select();
-        expectSw(0x63C4, () -> card.verifyPin(PIN));
+        expectSw(0x63C2, () -> card.verifyPin(PIN));
         card.verifyPin("8888");
         assertEquals(p, card.readProfile());
     }
 
     @Test
-    void fiveWrongPinsLockCardUntilIssuerUnblocks() {
+    void threeWrongPinsLockCardUntilIssuerUnblocks() {
         card.verifyPin(PIN);
         card.updateProfile(sampleProfile());
         card.select();
 
-        for (int left = 4; left >= 1; left--) {
+        for (int left = 2; left >= 1; left--) {
             expectSw(0x63C0 | left, () -> card.verifyPin("0000"));
         }
         expectSw(CardConstants.SW_PIN_BLOCKED, () -> card.verifyPin("0000"));

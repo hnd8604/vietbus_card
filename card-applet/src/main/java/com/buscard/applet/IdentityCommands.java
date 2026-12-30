@@ -16,7 +16,7 @@ final class IdentityCommands implements AppletConstants {
     /**
      * state(1) lockReason(1) cardId(16) cardExpiry(4) category(1) balance(4) passType(1) passRoute(2)
      * passExpiry(4) onBoard(1) tripRoute(2) tripStation(2) tripTime(6) txCounter(4) pinTries(1) photoLen(2)
-     * = 52 byte.
+     * pinChangeRequired(1) = 53 byte.
      */
     static void getInfo(BusCardApplet a, APDU apdu) {
         byte[] buf = apdu.getBuffer();
@@ -37,6 +37,7 @@ final class IdentityCommands implements AppletConstants {
         o = Util.arrayCopyNonAtomic(a.txCounter, (short) 0, buf, o, (short) 4);
         buf[o++] = a.pin.getTriesRemaining();
         o = Util.setShort(buf, o, a.photoLen);
+        buf[o++] = a.pinChangeRequired;
         apdu.setOutgoingAndSend((short) 0, o);
     }
 

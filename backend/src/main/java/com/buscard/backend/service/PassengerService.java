@@ -8,6 +8,7 @@ import com.buscard.backend.repo.PassengerRepository;
 import com.buscard.backend.security.CurrentUser;
 import com.buscard.common.CardConstants.Category;
 import com.buscard.common.PassengerProfile;
+import com.buscard.common.PassengerRules;
 import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.data.domain.Page;
@@ -42,19 +43,39 @@ public class PassengerService {
         if (category == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "category: không được để trống");
         }
+        reject("fullName", PassengerRules.nameProblem(fullName.trim()));
+        reject("dateOfBirth", PassengerRules.birthProblem(dateOfBirth, today()));
+        reject("phone", PassengerRules.phoneProblem(phone.trim()));
+        reject("category", PassengerRules.categoryProblem(dateOfBirth, category, today()));
         checkFitsOnCard(fullName, dateOfBirth, phone, category);
         return audit.audited("PASSENGER_CREATE", null, p -> "id=" + p.getId() + ", đối tượng " + p.getCategory(),
                 () -> passengers.save(
                         new PassengerEntity(fullName.trim(), dateOfBirth, phone.trim(), category, clock.instant())));
     }
 
-    /** {@code category} null thì giữ nguyên; chỉ ADMIN được đổi. */
+    /**
+     * {@code category} null thì giữ nguyên; chỉ ADMIN được đổi. Chỉ kiểm tra những trường thực sự đổi, để hồ sơ lưu
+     * từ trước khi có các quy tắc này vẫn sửa được phần khác.
+     */
     public PassengerEntity update(long id, String fullName, LocalDate dateOfBirth, String phone, Category category) {
         return audit.audited("PASSENGER_UPDATE", String.valueOf(id), p -> "đối tượng " + p.getCategory(), () -> {
             PassengerEntity p = get(id);
             Category wanted = category == null ? p.getCategory() : category;
             if (wanted != p.getCategory() && !CurrentUser.get().is(Role.ADMIN)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "Chỉ quản trị viên được đổi đối tượng ưu tiên");
+            }
+            boolean newBirth = !dateOfBirth.equals(p.getDateOfBirth());
+            if (!fullName.trim().equals(p.getFullName())) {
+                reject("fullName", PassengerRules.nameProblem(fullName.trim()));
+            }
+            if (newBirth) {
+                reject("dateOfBirth", PassengerRules.birthProblem(dateOfBirth, today()));
+            }
+            if (!phone.trim().equals(p.getPhone())) {
+                reject("phone", PassengerRules.phoneProblem(phone.trim()));
+            }
+            if (newBirth || wanted != p.getCategory()) {
+                reject("category", PassengerRules.categoryProblem(dateOfBirth, wanted, today()));
             }
             checkFitsOnCard(fullName, dateOfBirth, phone, wanted);
             p.setFullName(fullName.trim());
@@ -108,6 +129,16 @@ public class PassengerService {
         get(id);
         return photos.findById(id).map(PassengerPhotoEntity::getJpeg).orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Hành khách chưa có ảnh"));
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock);
+    }
+
+    private static void reject(String field, String problem) {
+        if (problem != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, field + ": " + problem);
+        }
     }
 
     /** Hồ sơ phải vừa bản ghi mã hóa 192 byte trên thẻ. */

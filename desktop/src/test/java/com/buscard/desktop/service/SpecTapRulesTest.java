@@ -283,7 +283,8 @@ class SpecTapRulesTest extends SpecSupport {
     void cardExpiringTodayStillRidesTodayButNotTomorrow() {
         long p = server.addPassenger("Hết hạn hôm nay", Category.NORMAL, null);
         BusCardClient card = blank("exp");
-        app.admin.issue(card, "EXP1", TODAY, p, PIN);
+        app.admin.issue(card, "EXP1", TODAY, p, FIRST_PIN);
+        ownPin(card, FIRST_PIN, PIN);
         app.kiosk.topUp(card, "50000", PIN, AT);
         TapResult today = in(card, 1, 0, AT.plusHours(1));
         assertTrue(today.accepted(), today.message());
@@ -354,7 +355,7 @@ class SpecTapRulesTest extends SpecSupport {
         refuse(stranger, () -> in(stranger, 1, 0, AT), "unknown card online");
 
         BusCardClient pinLocked = card(Category.NORMAL, 30_000);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 3; i++) {
             try {
                 app.kiosk.verifyPin(pinLocked, "0000");
             } catch (RuntimeException expected) {

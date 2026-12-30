@@ -142,7 +142,7 @@ public class BusCardClient {
         send(CardConstants.INS_CHANGE_PIN, 0, 0, pinBytes(newPin), "CHANGE_PIN");
     }
 
-    /** Admin đặt lại PIN. Xóa hồ sơ/ảnh đã mã hóa (phải ghi lại sau đó). */
+    /** Admin đặt lại PIN; chủ thẻ phải đổi lại PIN đó. Xóa hồ sơ/ảnh đã mã hóa (phải ghi lại sau đó). */
     public void unblockPin(IssuerAuthority issuer, String newPin) {
         byte[] pin = pinBytes(newPin);
         issuerCommand(issuer, CardConstants.INS_UNBLOCK_PIN,
