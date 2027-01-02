@@ -12,6 +12,7 @@
 | [TEST_MATRIX.md](TEST_MATRIX.md) | Truy vết test theo 10 tính năng |
 | [KICH-BAN-TEST.md](KICH-BAN-TEST.md) | Kịch bản kiểm thử thủ công qua giao diện: 94 ca theo thứ tự, có số dư mong đợi từng bước (CSDL trống) |
 | [KICH-BAN-DEMO.md](KICH-BAN-DEMO.md) | Kịch bản demo trên dữ liệu seed (`scripts/seed-demo.sh`): khoảng 25 phút, đủ 10 chức năng, kèm câu hỏi thường gặp |
+| [KICH-BAN-VIDEO.md](KICH-BAN-VIDEO.md) | Kịch bản của video demo 5 phút: mốc thời gian, thao tác trên màn hình, lời đọc |
 | [TASKS.md](TASKS.md) | Danh sách việc cần làm |
 | [HANDOFF.md](HANDOFF.md) | Trạng thái hiện tại, quyết định đã chốt, lỗi còn lại |
 | [screenshots/](screenshots/) | Ảnh chụp giao diện |
